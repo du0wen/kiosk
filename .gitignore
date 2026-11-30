@@ -1,10 +1,11 @@
 /bin/
 /data/
 /dist/
-web/node_modules/
-web/dist/*
-!web/dist/.gitkeep
-render/node_modules/
+/logs/
+apps/web/node_modules/
+apps/web/dist/*
+!apps/web/dist/.gitkeep
+apps/render/node_modules/
 packaging/npm/cli/vendor/
 .wrangler/
 .env

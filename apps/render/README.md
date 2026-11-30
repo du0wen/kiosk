@@ -1,4 +1,4 @@
-# render/ — Kiosk 渲染微服务(P3-2)
+# apps/render/ — Kiosk 渲染微服务(P3-2)
 
 > 状态:**已实现**。独立包(独立 `package.json` + `Dockerfile`),与主应用不同进程、**可独立部署**。主应用(`src/lib/export.ts` 的 `renderRemote`)按下面的契约调用;缺它/不可达时 PDF/PNG/JPEG 导出**优雅降级为 502**(MD/HTML 不受影响)。设计见 `docs/specs/2026-07-13-kiosk-p3-export-design.md` §3。
 
@@ -23,7 +23,7 @@ POST /render
 
 ## 本地跑
 ```bash
-cd render
+cd apps/render
 pnpm install --ignore-workspace          # 独立于主 workspace
 pnpm exec playwright install chromium     # 首次:下 Chromium(本地非 Docker 时需要)
 RENDER_SHARED_SECRET=dev-render-secret-change-me node server.mjs   # 起在 :4000
@@ -31,7 +31,7 @@ node --test                               # 契约测试(render + server)
 ```
 
 ## 部署 & 接线
-- 独立容器:`docker build -t kiosk-render render/` → 跑起来,设 `RENDER_SHARED_SECRET` + `PORT`。
+- 独立容器:`docker build -t kiosk-render apps/render/` → 跑起来,设 `RENDER_SHARED_SECRET` + `PORT`。
 - 主应用侧(已完成):`src/lib/export.ts` `renderRemote(html, format, watermark?)` 读 `RENDER_SERVICE_URL` + `RENDER_SHARED_SECRET`,POST `/render`;未配置/不可达 → `ExportError(502)`,超时 → `ExportError(504)`。
 - env(`.env`):`RENDER_SERVICE_URL`(dev 占位 `http://localhost:4000`)、`RENDER_SHARED_SECRET`。
 - 起容器后把 `RENDER_SERVICE_URL` 指过去,PDF/PNG/JPEG 即可用,主应用**零改动**。

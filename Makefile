@@ -5,10 +5,10 @@ VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 2.0.
 build: build-web build-kioskd build-kiosk
 
 build-web:
-	cd web && npm run build
+	cd apps/web && npm run build
 
 test-web:
-	cd web && npm test
+	cd apps/web && npm test
 	node --test packaging/npm/cli/install.test.mjs
 
 build-kioskd:
@@ -46,4 +46,4 @@ check-openapi:
 	go test -v ./api/...
 
 clean:
-	rm -rf bin dist coverage.out web/dist/assets web/dist/index.html
+	rm -rf bin dist coverage.out apps/web/dist/assets apps/web/dist/index.html

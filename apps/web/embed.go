@@ -16,7 +16,7 @@ const fallbackIndexHTML = `<!doctype html>
 </html>`
 
 // DistFS returns the embedded static web assets rooted at dist/, falling back to
-// a minimal shell document when web/dist has not been built yet (e.g. pure Go tests).
+// a minimal shell document when apps/web/dist has not been built yet (e.g. pure Go tests).
 func DistFS() (fs.FS, error) {
 	sub, err := fs.Sub(distFS, "dist")
 	if err != nil {

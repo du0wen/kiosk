@@ -36,7 +36,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: apps/web/package-lock.json
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -44,7 +44,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Web unit tests & production build
-        working-directory: web
+        working-directory: apps/web
         run: |
           npm ci --no-audit --no-fund
           npm test

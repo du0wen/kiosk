@@ -8,12 +8,12 @@ import (
 	"path"
 	"strings"
 
+	"github.com/du0wen/kiosk/apps/web"
 	"github.com/du0wen/kiosk/internal/server/api"
 	"github.com/du0wen/kiosk/internal/server/config"
 	"github.com/du0wen/kiosk/internal/server/mcp"
 	"github.com/du0wen/kiosk/internal/server/service"
 	"github.com/du0wen/kiosk/internal/server/serving"
-	"github.com/du0wen/kiosk/web"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

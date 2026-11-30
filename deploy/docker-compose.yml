@@ -35,7 +35,7 @@ services:
   render:
     profiles: ["render"]
     build:
-      context: ../render
+      context: ../apps/render
       dockerfile: Dockerfile
     container_name: kiosk-render
     restart: unless-stopped

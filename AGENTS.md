@@ -1,10 +1,10 @@
 # Kiosk v2
 
-Go-first modular rewrite of Kiosk (`kioskd` + `kiosk` + decoupled `web/` SPA + optional `render/`).
+Go-first modular rewrite of Kiosk (`kioskd` + `kiosk` + decoupled `apps/web/` SPA + optional `apps/render/`).
 
 ## Documentation
 
-Read [docs/README.md](docs/README.md) (`00-架构总览.md` through `09-UI与样式规范.md`) before designing or implementing non-trivial changes. All UI changes in `web/` and `serving/` must strictly follow [docs/09-UI与样式规范.md](docs/09-UI与样式规范.md).
+Read [docs/README.md](docs/README.md) (`00-架构总览.md` through `09-UI与样式规范.md`) before designing or implementing non-trivial changes. All UI changes in `apps/web/` and `serving/` must strictly follow [docs/09-UI与样式规范.md](docs/09-UI与样式规范.md).
 
 ## Hard Constraints
 
@@ -16,11 +16,11 @@ Read [docs/README.md](docs/README.md) (`00-架构总览.md` through `09-UI与样
   - `internal/server/config/` owns runtime config, `kiosk.config.json`/env merging, and `APP_ORIGIN`/`SERVE_ORIGIN` validation.
   - `internal/server/db/` separates `migrations/` (goose SQL), `queries/` (hand-written sqlc SQL), and `sqlc/` (generated Go code — never edit manually).
   - Prefer multi-file organization inside `api/`, `auth/`, `storage/`, and `protection/` instead of creating micro-subpackages.
-  - `web/` communicates with `kioskd` solely via `api/openapi.yaml` endpoints and standard browser auth flows.
+  - `apps/web/` communicates with `kioskd` solely via `api/openapi.yaml` endpoints and standard browser auth flows.
 - **Frozen contracts**:
   - `api/openapi.yaml` uses OpenAPI `3.0.3` with unified `{"error":{"code","message"}}` error responses and preserves v1 Rust CLI compatibility paths (`/api/auth/oauth2/*`, `/api/cli/token`, `/api/v1/*`).
   - Postgres schema uses application-generated UUIDv7 (`uuid`) primary keys, `timestamptz` for all timestamps, and content addressing via `page_content` (no inline `content_html`/`legacy_html` columns).
-- **Two origins & optional `render/`**:
+- **Two origins & optional `apps/render/`**:
   - `APP_ORIGIN` (console + API + `/v/<id>` + `/mcp`) and `SERVE_ORIGIN` (raw `/p/<id>` serving, strict CSP, 0 cookies) are separate origins; session cookies use `__Host-` bound to `APP_ORIGIN` only.
   - Core publishing, serving, MD/HTML export, and MCP must work without `RENDER_SERVICE_URL`.
 

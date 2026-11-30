@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+### Changed
+- Grouped the console, static website, and optional renderer under `apps/`. Updated build and release paths to match.
+
 ## [2.0.1] - 2026-11-30
 
 ### Fixed
