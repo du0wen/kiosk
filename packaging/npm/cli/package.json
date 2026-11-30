@@ -1,6 +1,6 @@
 {
   "name": "@kioskai/cli",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Official CLI for Kiosk — publish self-contained HTML artifacts with zero-network isolation",
   "license": "MIT",
   "homepage": "https://kioskai.dev",

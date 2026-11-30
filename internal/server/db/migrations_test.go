@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"io/fs"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -77,16 +78,37 @@ func TestMigrationsUpDownIdempotent(t *testing.T) {
 		t.Skip("TEST_DATABASE_URL not set; skipping live Postgres migration test")
 	}
 
-	sqlDB, err := sql.Open("pgx", dsn)
+	adminDB, err := sql.Open("pgx", dsn)
 	if err != nil {
 		t.Fatalf("sql.Open failed: %v", err)
 	}
-	defer sqlDB.Close()
+	defer adminDB.Close()
 
 	ctx := context.Background()
-	if err := sqlDB.PingContext(ctx); err != nil {
+	if err := adminDB.PingContext(ctx); err != nil {
 		t.Fatalf("postgres ping failed: %v", err)
 	}
+	if _, err := adminDB.ExecContext(ctx, `DROP SCHEMA IF EXISTS kiosk_mig_test CASCADE; CREATE SCHEMA kiosk_mig_test`); err != nil {
+		t.Fatalf("create isolated test schema failed: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = adminDB.ExecContext(context.Background(), `DROP SCHEMA IF EXISTS kiosk_mig_test CASCADE`)
+	})
+
+	u, err := url.Parse(dsn)
+	if err != nil {
+		t.Fatalf("parse TEST_DATABASE_URL failed: %v", err)
+	}
+	q := u.Query()
+	q.Set("search_path", "kiosk_mig_test")
+	u.RawQuery = q.Encode()
+
+	sqlDB, err := sql.Open("pgx", u.String())
+	if err != nil {
+		t.Fatalf("sql.Open isolated schema failed: %v", err)
+	}
+	defer sqlDB.Close()
+	sqlDB.SetMaxOpenConns(1)
 
 	// Clean slate
 	if err := db.MigrateDownTo(ctx, sqlDB, 0); err != nil {
@@ -103,7 +125,7 @@ func TestMigrationsUpDownIdempotent(t *testing.T) {
 			ctx,
 			`SELECT EXISTS (
 				SELECT 1 FROM information_schema.tables
-				WHERE table_schema = 'public' AND table_name = $1
+				WHERE table_schema = 'kiosk_mig_test' AND table_name = $1
 			)`,
 			tbl,
 		).Scan(&exists)
@@ -161,7 +183,7 @@ func TestMigrationsUpDownIdempotent(t *testing.T) {
 			ctx,
 			`SELECT EXISTS (
 				SELECT 1 FROM information_schema.tables
-				WHERE table_schema = 'public' AND table_name = $1
+				WHERE table_schema = 'kiosk_mig_test' AND table_name = $1
 			)`,
 			tbl,
 		).Scan(&exists)

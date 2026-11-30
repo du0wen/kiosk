@@ -47,7 +47,7 @@ func TestEmbeddedWebFallback(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if !strings.Contains(rec.Body.String(), "Kiosk v2") {
+	if !strings.Contains(rec.Body.String(), "<title>Kiosk") {
 		t.Fatalf("expected embedded index.html, got %q", rec.Body.String())
 	}
 }

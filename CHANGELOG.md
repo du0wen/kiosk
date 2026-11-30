@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-11-30
+
+### Fixed
+- Tidied `go.mod` / `go.sum` module graph for multi-arch Linux container builds (`ghcr.io/du0wen/kiosk/kioskd`) and pinned `render/` Playwright version to match `mcr.microsoft.com/playwright:v1.61.1-jammy`.
+- Isolated live PostgreSQL migration tests into a dedicated schema so parallel `go test -race ./...` runs never collide with E2E suites.
+
 ## [2.0.0] - 2026-11-30
 
 ### Changed
