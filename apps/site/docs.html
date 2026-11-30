@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-page-title="docs.title">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiosk Documentation</title>
+  <meta name="description" data-i18n-content="docs.description" content="Connect to Kiosk through the CLI or MCP. Both work with a hosted or self-hosted Kiosk instance." />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="./">
+        <img src="./icon.svg" alt="Kiosk" />
+        <span>Kiosk</span>
+      </a>
+      <nav class="nav-links" data-i18n-aria-label="nav.primary" aria-label="Primary">
+        <a href="./" data-i18n="nav.home">Home</a>
+        <a href="./docs.html" aria-current="page" data-i18n="nav.docs">Docs</a>
+      </nav>
+      <div class="header-actions">
+        <div id="language-picker" class="language-picker">
+          <button id="lang-toggle" class="lang-btn" type="button" aria-labelledby="lang-caption lang-label" aria-controls="lang-options" aria-expanded="false">
+            <span id="lang-caption" class="visually-hidden" data-i18n="nav.language">Language</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M2 12h20"></path>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span id="lang-label" lang="en">English</span>
+            <svg class="lang-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m4 6 4 4 4-4"></path>
+            </svg>
+          </button>
+          <div id="lang-options" class="lang-options" hidden>
+            <button class="lang-option" type="button" data-site-locale="en" aria-pressed="true" lang="en">English</button>
+            <button class="lang-option" type="button" data-site-locale="zh" aria-pressed="false" lang="zh-CN">简体中文</button>
+          </div>
+        </div>
+        <a class="btn btn-secondary btn-sm github-link" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer">
+          <img src="./github.svg" alt="" width="16" height="16" />
+          <span>GitHub</span>
+          <span class="github-stars" data-github-stars hidden><span aria-hidden="true">★</span> <span class="visually-hidden" data-i18n="github.stars">Stars</span> <span data-github-star-count></span></span>
+        </a>
+        <a class="btn btn-primary btn-sm" data-app-link href="https://app.kioskai.dev" data-i18n="nav.console">Open Console</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container docs-main">
+    <header class="docs-intro">
+      <h1 data-i18n="docs.title">Kiosk Documentation</h1>
+      <p data-i18n="docs.description">Connect to Kiosk through the CLI or MCP. Both work with a hosted or self-hosted Kiosk instance.</p>
+      <ul class="docs-entry-links">
+        <li>
+          <a href="#quickstart" data-i18n="docs.cliEntry">CLI setup</a>
+          <span data-i18n="docs.cliUse">Use the terminal or a script to sign in and publish HTML with the kiosk command.</span>
+        </li>
+        <li>
+          <a href="#mcp" data-i18n="docs.mcpEntry">MCP setup</a>
+          <span data-i18n="docs.mcpUse">Let an MCP-compatible assistant publish and list pages directly. MCP works without installing the CLI.</span>
+        </li>
+      </ul>
+    </header>
+    <div class="docs-layout">
+      <nav class="docs-toc" aria-label="On this page" data-i18n-aria-label="docs.contents">
+        <h2 data-i18n="docs.contents">On this page</h2>
+        <a href="#quickstart" data-i18n="docs.quickstart">Quick start</a>
+        <a href="#self-host" data-i18n="docs.selfHost">Self-hosting</a>
+        <a href="#mcp" data-i18n="docs.mcp">Connect via MCP</a>
+      </nav>
+      <div class="docs-content">
+        <section id="quickstart">
+          <h2 data-i18n="docs.quickstart">Quick start</h2>
+          <p data-i18n="docs.install">Install the CLI with npm. The installer downloads the native binary for your platform.</p>
+          <div class="code-block-wrap">
+            <pre><code id="install-code">npm install -g @kioskai/cli</code></pre>
+            <button id="install-copy-btn" class="copy-btn" data-copy-btn type="button">Copy</button>
+          </div>
+          <p data-i18n="docs.publish">Sign in, then publish a self-contained HTML file. The CLI prints a shareable URL. Published pages are private to your organization by default.</p>
+          <div class="code-block-wrap">
+            <pre><code>kiosk login
+kiosk publish ./dashboard.html</code></pre>
+          </div>
+        </section>
+        <section id="self-host">
+          <h2 data-i18n="docs.selfHost">Self-hosting</h2>
+          <p data-i18n="docs.deploy">Clone the repository and copy the example environment file. Before starting Docker Compose, set APP_ORIGIN, SERVE_ORIGIN, POSTGRES_PASSWORD, and MASTER_KEY in the copied file.</p>
+          <div class="code-block-wrap">
+            <pre><code>git clone https://github.com/du0wen/kiosk.git
+cd kiosk/deploy
+cp .env.example .env</code></pre>
+          </div>
+          <p data-i18n="docs.start">After editing .env, start the services.</p>
+          <div class="code-block-wrap">
+            <pre><code>docker compose up -d</code></pre>
+          </div>
+          <p data-i18n="docs.origins">In production, use two separate registrable HTTPS domains for the console and raw HTML serving. Open /setup on APP_ORIGIN to create your administrator account and workspace.</p>
+          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/deployment.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/04-配置与部署运维.md" data-i18n="docs.deploymentReference">Deployment reference on GitHub →</a></p>
+        </section>
+        <section id="mcp">
+          <h2 data-i18n="docs.mcp">Connect via MCP</h2>
+          <p data-i18n="docs.mcpSetup">Create an API token in the console. Adapt this configuration for your MCP client and replace the example token. On a self-hosted instance, use your APP_ORIGIN followed by /mcp.</p>
+          <div class="code-block-wrap">
+            <pre><code id="mcp-code">{
+  "mcpServers": {
+    "kiosk": {
+      "type": "http",
+      "url": "https://app.kioskai.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer kiosk_api_..."
+      }
+    }
+  }
+}</code></pre>
+            <button id="mcp-copy-btn" class="copy-btn" data-copy-btn type="button">Copy</button>
+          </div>
+          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/api-and-mcp.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/03-API与MCP契约.md" data-i18n="docs.apiReference">API and MCP reference on GitHub →</a></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

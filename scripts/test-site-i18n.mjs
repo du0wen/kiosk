@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 
 const script = readFileSync(new URL("../apps/site/app.js", import.meta.url), "utf8");
 const html = readFileSync(new URL("../apps/site/index.html", import.meta.url), "utf8");
+const docs = readFileSync(new URL("../apps/site/docs.html", import.meta.url), "utf8");
 
 function setup({ language = "en-US", saved = {}, blocked = false, fetch } = {}) {
   const document = {
@@ -77,7 +78,7 @@ test("the language chooser exposes both languages and starts collapsed", () => {
 
 test("local site assets resolve relative to the page", () => {
   const base = new URL("../apps/site/", import.meta.url);
-  for (const [, path] of html.matchAll(/(?:src|href)="([^"]+\.(?:svg|css|js))"/g)) {
+  for (const [, path] of (html + docs).matchAll(/(?:src|href)="([^"]+\.(?:svg|css|js))"/g)) {
     assert.ok(path.startsWith("./"), path);
     assert.ok(readFileSync(new URL(path, base)).length > 0, path);
   }
@@ -110,5 +111,59 @@ test("a single GitHub response updates all star counts", async () => {
   for (const badge of badges) {
     assert.equal(badge.hidden, false);
     assert.equal(badge.count.textContent, "1,234");
+  }
+});
+
+test("documentation links open English by default and switch to Chinese", () => {
+  const links = [...(html + docs).matchAll(/href="([^"]+)" data-doc-zh="([^"]+)"/g)];
+  assert.equal(links.length, 5);
+
+  const elements = links.map(([, en, zh]) => ({
+    dataset: { docZh: zh },
+    getAttribute: () => en,
+    href: en,
+  }));
+  const { document, switchTo } = setup();
+  document.querySelectorAll = selector => selector === "[data-doc-zh]" ? elements : [];
+
+  switchTo("zh");
+  assert.deepEqual(elements.map(link => link.href), links.map(([, , zh]) => zh));
+  switchTo("en");
+  assert.deepEqual(elements.map(link => link.href), links.map(([, en]) => en));
+
+  for (const [, en, zh] of links) {
+    assert.match(en, /\/docs\/en\//);
+    for (const url of [en, zh]) {
+      const path = new URL(url).pathname.split("/blob/main/")[1];
+      assert.ok(readFileSync(new URL("../" + decodeURIComponent(path), import.meta.url)).length > 0);
+    }
+  }
+});
+
+test("the homepage links to a bilingual documentation page", () => {
+  assert.match(html, /href="\.\/docs\.html"/);
+  const { I18N, document, switchTo } = setup();
+  assert.match(docs, /data-page-title="docs.title"/);
+  document.documentElement.dataset = { pageTitle: "docs.title" };
+  for (const [, key] of docs.matchAll(/data-i18n(?:-aria-label|-content)?="([^"]+)"/g)) {
+    assert.ok(I18N.en[key] && I18N.zh[key], key);
+  }
+  assert.deepEqual(Object.keys(I18N.en).sort(), Object.keys(I18N.zh).sort());
+  for (const [, id] of docs.matchAll(/href="#([^"]+)"/g)) {
+    assert.ok(docs.includes('id="' + id + '"'), id);
+  }
+  switchTo("zh");
+  assert.equal(document.title, "Kiosk 文档");
+  switchTo("en");
+  assert.equal(document.title, "Kiosk Documentation");
+});
+
+test("the docs introduce both integration methods with links to their setup sections", () => {
+  assert.match(docs, /href="#quickstart" data-i18n="docs\.cliEntry"/);
+  assert.match(docs, /href="#mcp" data-i18n="docs\.mcpEntry"/);
+  const { I18N } = setup();
+  for (const dict of [I18N.en, I18N.zh]) {
+    assert.ok(dict["docs.cliEntry"].includes("CLI"));
+    assert.ok(dict["docs.mcpEntry"].includes("MCP"));
   }
 });

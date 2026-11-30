@@ -27,6 +27,26 @@ const MCP_SNIPPET = `{
 
 const I18N = {
   en: {
+    "nav.home": "Home",
+    "nav.docs": "Docs",
+    "docs.title": "Kiosk Documentation",
+    "docs.description": "Connect to Kiosk through the CLI or MCP. Both work with a hosted or self-hosted Kiosk instance.",
+    "docs.cliEntry": "CLI setup",
+    "docs.cliUse": "Use the terminal or a script to sign in and publish HTML with the kiosk command.",
+    "docs.mcpEntry": "MCP setup",
+    "docs.mcpUse": "Let an MCP-compatible assistant publish and list pages directly. MCP works without installing the CLI.",
+    "docs.quickstart": "Quick start",
+    "docs.selfHost": "Self-hosting",
+    "docs.mcp": "Connect via MCP",
+    "docs.contents": "On this page",
+    "docs.install": "Install the CLI with npm. The installer downloads the native binary for your platform.",
+    "docs.publish": "Sign in, then publish a self-contained HTML file. The CLI prints a shareable URL. Published pages are private to your organization by default.",
+    "docs.deploy": "Clone the repository and copy the example environment file. Before starting Docker Compose, set APP_ORIGIN, SERVE_ORIGIN, POSTGRES_PASSWORD, and MASTER_KEY in the copied file.",
+    "docs.origins": "In production, use two separate registrable HTTPS domains for the console and raw HTML serving. Open /setup on APP_ORIGIN to create your administrator account and workspace.",
+    "docs.deploymentReference": "Deployment reference on GitHub →",
+    "docs.mcpSetup": "Create an API token in the console. Adapt this configuration for your MCP client and replace the example token. On a self-hosted instance, use your APP_ORIGIN followed by /mcp.",
+    "docs.apiReference": "API and MCP reference on GitHub →",
+    "docs.start": "After editing .env, start the services.",
     "page.title": "Kiosk — Self-Contained HTML Publishing for AI Coding Workflows",
     "page.description": "Single-binary Go server and CLI for publishing AI-generated single-page HTML artifacts into shareable, organization-scoped URLs with zero-network CSP isolation, multi-backend storage, and native MCP.",
     "page.socialTitle": "Kiosk — Publish AI-generated HTML with zero-network isolation",
@@ -38,7 +58,6 @@ const I18N = {
     "arch.serveDomain": "SERVE_ORIGIN · isolated domain",
     "nav.features": "Capabilities",
     "nav.security": "Security",
-    "nav.install": "Quick Start",
     "nav.mcp": "MCP",
     "nav.console": "Open Console",
     "hero.badge": "Open Source · MIT License · v2.0.1",
@@ -107,6 +126,26 @@ const I18N = {
     "github.stars": "Stars",
   },
   zh: {
+    "nav.home": "首页",
+    "nav.docs": "文档",
+    "docs.title": "Kiosk 文档",
+    "docs.description": "Kiosk 支持 CLI 和 MCP 两种接入方式，两者均可连接托管或自托管实例。",
+    "docs.cliEntry": "CLI 接入",
+    "docs.cliUse": "在终端或脚本中使用 kiosk 命令登录并发布 HTML。",
+    "docs.mcpEntry": "MCP 接入",
+    "docs.mcpUse": "让支持 MCP 的助手直接发布和列出页面。MCP 接入无需安装 CLI。",
+    "docs.quickstart": "快速开始",
+    "docs.selfHost": "自托管部署",
+    "docs.mcp": "接入 MCP",
+    "docs.contents": "本页目录",
+    "docs.install": "使用 npm 安装命令行工具。安装程序会下载适合当前系统的原生二进制。",
+    "docs.publish": "登录后发布一个自包含 HTML 文件，命令行会输出分享链接。发布的页面默认仅组织内可见。",
+    "docs.deploy": "克隆仓库并复制环境变量示例。启动 Docker Compose 前，在复制的文件中设置 APP_ORIGIN、SERVE_ORIGIN、POSTGRES_PASSWORD 和 MASTER_KEY。",
+    "docs.origins": "生产环境下，控制台和裸 HTML 托管应使用两个独立可注册的 HTTPS 域名。访问 APP_ORIGIN 下的 /setup 创建管理员账号和工作区。",
+    "docs.deploymentReference": "在 GitHub 查看部署参考 →",
+    "docs.mcpSetup": "在控制台创建 API 令牌。按 MCP 客户端的格式调整以下配置，并替换示例令牌。自托管时使用自己的 APP_ORIGIN 并加上 /mcp。",
+    "docs.apiReference": "在 GitHub 查看 API 与 MCP 契约 →",
+    "docs.start": "编辑 .env 后启动服务。",
     "page.title": "Kiosk — 面向 AI 编码工作流的自包含 HTML 发布",
     "page.description": "通过 Go 单二进制服务端和命令行工具，将 AI 生成的单页 HTML 发布为可分享、支持组织权限控制的链接，并提供零外联 CSP 隔离、多后端存储和原生 MCP。",
     "page.socialTitle": "Kiosk — 发布 AI 生成的 HTML，默认隔绝外部网络",
@@ -118,7 +157,6 @@ const I18N = {
     "arch.serveDomain": "SERVE_ORIGIN · 隔离域名",
     "nav.features": "核心特性",
     "nav.security": "安全架构",
-    "nav.install": "快速上手",
     "nav.mcp": "MCP 集成",
     "nav.console": "打开控制台",
     "hero.badge": "开源项目 · MIT 协议 · v2.0.1",
@@ -210,7 +248,7 @@ let currentTab = "npm";
 function applyTranslations() {
   const dict = I18N[currentLocale];
   document.documentElement.lang = currentLocale === "zh" ? "zh-CN" : "en";
-  document.title = dict["page.title"];
+  document.title = dict[document.documentElement.dataset?.pageTitle || "page.title"];
 
   for (const el of document.querySelectorAll("[data-i18n]")) {
     el.textContent = dict[el.getAttribute("data-i18n")];
@@ -220,6 +258,11 @@ function applyTranslations() {
   }
   for (const el of document.querySelectorAll("[data-i18n-content]")) {
     el.setAttribute("content", dict[el.getAttribute("data-i18n-content")]);
+  }
+
+  for (const link of document.querySelectorAll("[data-doc-zh]")) {
+    link.dataset.docEn ||= link.getAttribute("href");
+    link.href = currentLocale === "zh" ? link.dataset.docZh : link.dataset.docEn;
   }
 
   const langLabel = document.getElementById("lang-label");

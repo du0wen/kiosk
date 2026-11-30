@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+### Added
+- Added a bilingual documentation page to the website with CLI, self-hosting, and MCP quick starts.
+- Added English API, MCP, and deployment guides and linked to them from the English website.
+
 ### Changed
 - Grouped the console, static website, and optional renderer under `apps/`. Updated build and release paths to match.
 - Replaced the website language toggle with a dropdown that displays the active language.
