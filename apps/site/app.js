@@ -1,7 +1,7 @@
 const SITE_CONFIG = {
   appUrl: "https://app.kioskai.dev",
   mcpUrl: "https://app.kioskai.dev/mcp",
-  githubUrl: "https://github.com/du0wen/kiosk",
+  githubApiUrl: "https://api.github.com/repos/du0wen/kiosk",
   releasesUrl: "https://github.com/du0wen/kiosk/releases",
 };
 
@@ -27,6 +27,15 @@ const MCP_SNIPPET = `{
 
 const I18N = {
   en: {
+    "page.title": "Kiosk — Self-Contained HTML Publishing for AI Coding Workflows",
+    "page.description": "Single-binary Go server and CLI for publishing AI-generated single-page HTML artifacts into shareable, organization-scoped URLs with zero-network CSP isolation, multi-backend storage, and native MCP.",
+    "page.socialTitle": "Kiosk — Publish AI-generated HTML with zero-network isolation",
+    "page.socialDescription": "Open-source Go HTML publishing platform for Claude Code, Codex, and Cursor with double-origin isolation, zero-framework SPA, org templates, and native MCP.",
+    "nav.primary": "Primary",
+    "nav.language": "Language",
+    "preview.sandbox": "sandbox",
+    "preview.watermark": "ACME · INTERNAL",
+    "arch.serveDomain": "SERVE_ORIGIN · isolated domain",
     "nav.features": "Capabilities",
     "nav.security": "Security",
     "nav.install": "Quick Start",
@@ -95,8 +104,18 @@ const I18N = {
     "footer.security": "Security",
     "footer.releases": "Releases",
     "footer.github": "GitHub",
+    "github.stars": "Stars",
   },
   zh: {
+    "page.title": "Kiosk — 面向 AI 编码工作流的自包含 HTML 发布",
+    "page.description": "通过 Go 单二进制服务端和命令行工具，将 AI 生成的单页 HTML 发布为可分享、支持组织权限控制的链接，并提供零外联 CSP 隔离、多后端存储和原生 MCP。",
+    "page.socialTitle": "Kiosk — 发布 AI 生成的 HTML，默认隔绝外部网络",
+    "page.socialDescription": "面向 Claude Code、Codex 和 Cursor 的开源 Go HTML 发布平台，提供双源隔离、无框架单页应用、组织模板和原生 MCP。",
+    "nav.primary": "主导航",
+    "nav.language": "语言",
+    "preview.sandbox": "沙箱",
+    "preview.watermark": "ACME · 内部",
+    "arch.serveDomain": "SERVE_ORIGIN · 隔离域名",
     "nav.features": "核心特性",
     "nav.security": "安全架构",
     "nav.install": "快速上手",
@@ -165,31 +184,53 @@ const I18N = {
     "footer.security": "安全策略",
     "footer.releases": "版本发布",
     "footer.github": "代码仓库",
+    "github.stars": "星标数",
   },
 };
 
+function normalizeLocale(locale) {
+  const language = locale?.toLowerCase().split("-")[0];
+  if (language === "zh" || language === "en") return language;
+}
+
 function detectLocale() {
-  const saved = localStorage.getItem("kiosk_site_locale") || localStorage.getItem("kiosk_locale");
-  if (saved === "en" || saved === "zh") return saved;
-  return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+  try {
+    const saved = normalizeLocale(localStorage.getItem("kiosk_site_locale"))
+      || normalizeLocale(localStorage.getItem("kiosk_locale"));
+    if (saved) return saved;
+  } catch {
+    // A browser can block access to local storage.
+  }
+  return normalizeLocale(navigator.language) || "en";
 }
 
 let currentLocale = detectLocale();
 let currentTab = "npm";
 
 function applyTranslations() {
-  const dict = I18N[currentLocale] || I18N.en;
+  const dict = I18N[currentLocale];
   document.documentElement.lang = currentLocale === "zh" ? "zh-CN" : "en";
+  document.title = dict["page.title"];
+
   for (const el of document.querySelectorAll("[data-i18n]")) {
-    const key = el.getAttribute("data-i18n");
-    if (key && dict[key]) el.textContent = dict[key];
+    el.textContent = dict[el.getAttribute("data-i18n")];
   }
+  for (const el of document.querySelectorAll("[data-i18n-aria-label]")) {
+    el.setAttribute("aria-label", dict[el.getAttribute("data-i18n-aria-label")]);
+  }
+  for (const el of document.querySelectorAll("[data-i18n-content]")) {
+    el.setAttribute("content", dict[el.getAttribute("data-i18n-content")]);
+  }
+
   const langLabel = document.getElementById("lang-label");
-  if (langLabel) langLabel.textContent = currentLocale === "zh" ? "English" : "简体中文";
+  langLabel.lang = document.documentElement.lang;
+  langLabel.textContent = currentLocale === "zh" ? "简体中文" : "English";
+  for (const option of document.querySelectorAll("[data-site-locale]")) {
+    option.setAttribute("aria-pressed", String(option.dataset.siteLocale === currentLocale));
+  }
+
   for (const btn of document.querySelectorAll("[data-copy-btn]")) {
-    if (!btn.classList.contains("copied")) {
-      btn.textContent = dict.copy;
-    }
+    btn.textContent = btn.classList.contains("copied") ? dict.copied : dict.copy;
   }
 }
 
@@ -203,17 +244,94 @@ function setInstallTab(tab) {
 }
 
 async function copyText(text, btn) {
-  const dict = I18N[currentLocale] || I18N.en;
   try {
     await navigator.clipboard.writeText(text);
     btn.classList.add("copied");
-    btn.textContent = dict.copied;
+    btn.textContent = I18N[currentLocale].copied;
     setTimeout(() => {
       btn.classList.remove("copied");
-      btn.textContent = dict.copy;
+      btn.textContent = I18N[currentLocale].copy;
     }, 1800);
   } catch {
     // Clipboard unavailable
+  }
+}
+
+function setupLanguagePicker() {
+  const picker = document.getElementById("language-picker");
+  const trigger = document.getElementById("lang-toggle");
+  const panel = document.getElementById("lang-options");
+  const options = [...panel.querySelectorAll("[data-site-locale]")];
+
+  function setOpen(open) {
+    panel.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+  }
+
+  function openPicker() {
+    setOpen(true);
+    options.find(option => option.dataset.siteLocale === currentLocale).focus();
+  }
+
+  trigger.addEventListener("click", () => {
+    if (panel.hidden) openPicker();
+    else setOpen(false);
+  });
+
+  for (const option of options) {
+    option.addEventListener("click", () => {
+      currentLocale = option.dataset.siteLocale;
+      try {
+        localStorage.setItem("kiosk_site_locale", currentLocale);
+      } catch {
+        // The current page still switches when storage is blocked.
+      }
+      applyTranslations();
+      setOpen(false);
+      trigger.focus();
+    });
+  }
+
+  picker.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !panel.hidden) {
+      event.preventDefault();
+      setOpen(false);
+      trigger.focus();
+    }
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (panel.hidden || event.target === trigger) {
+        openPicker();
+      } else {
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        const index = options.indexOf(event.target);
+        options[(index + direction + options.length) % options.length].focus();
+      }
+    }
+  });
+
+  picker.addEventListener("focusout", event => {
+    if (!picker.contains(event.relatedTarget)) setOpen(false);
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!picker.contains(event.target)) setOpen(false);
+  });
+}
+
+async function loadGithubStars() {
+  try {
+    const response = await fetch(SITE_CONFIG.githubApiUrl, { credentials: "omit" });
+    if (!response.ok) return;
+    const { stargazers_count: count } = await response.json();
+    if (!Number.isSafeInteger(count) || count < 0) return;
+
+    const formatted = new Intl.NumberFormat("en").format(count);
+    for (const badge of document.querySelectorAll("[data-github-stars]")) {
+      badge.querySelector("[data-github-star-count]").textContent = formatted;
+      badge.hidden = false;
+    }
+  } catch {
+    // The repository links remain available when GitHub's API is unreachable.
   }
 }
 
@@ -228,14 +346,8 @@ document.addEventListener("DOMContentLoaded", () => {
   setInstallTab(currentTab);
   applyTranslations();
 
-  const langBtn = document.getElementById("lang-toggle");
-  if (langBtn) {
-    langBtn.addEventListener("click", () => {
-      currentLocale = currentLocale === "zh" ? "en" : "zh";
-      localStorage.setItem("kiosk_site_locale", currentLocale);
-      applyTranslations();
-    });
-  }
+  setupLanguagePicker();
+  void loadGithubStars();
 
   for (const btn of document.querySelectorAll("[data-tab]")) {
     btn.addEventListener("click", () => {

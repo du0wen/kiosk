@@ -4,41 +4,55 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kiosk — Self-Contained HTML Publishing for AI Coding Workflows</title>
-  <meta name="description" content="Single-binary Go server and CLI for publishing AI-generated single-page HTML artifacts into shareable, organization-scoped URLs with zero-network CSP isolation, multi-backend storage, and native MCP." />
-  <meta property="og:title" content="Kiosk — Publish AI-generated HTML with zero-network isolation" />
-  <meta property="og:description" content="Open-source Go HTML publishing platform for Claude Code, Codex, and Cursor with double-origin isolation, zero-framework SPA, org templates, and native MCP." />
+  <meta name="description" data-i18n-content="page.description" content="Single-binary Go server and CLI for publishing AI-generated single-page HTML artifacts into shareable, organization-scoped URLs with zero-network CSP isolation, multi-backend storage, and native MCP." />
+  <meta property="og:title" data-i18n-content="page.socialTitle" content="Kiosk — Publish AI-generated HTML with zero-network isolation" />
+  <meta property="og:description" data-i18n-content="page.socialDescription" content="Open-source Go HTML publishing platform for Claude Code, Codex, and Cursor with double-origin isolation, zero-framework SPA, org templates, and native MCP." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://kioskai.dev" />
-  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="/apple-icon.svg" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="/">
-        <img src="/icon.svg" alt="Kiosk" />
+      <a class="brand" href="./">
+        <img src="./icon.svg" alt="Kiosk" />
         <span>Kiosk</span>
       </a>
-      <nav class="nav-links" aria-label="Primary">
+      <nav class="nav-links" data-i18n-aria-label="nav.primary" aria-label="Primary">
         <a href="#features" data-i18n="nav.features">Capabilities</a>
         <a href="#security" data-i18n="nav.security">Security</a>
         <a href="#install" data-i18n="nav.install">Quick Start</a>
         <a href="#mcp" data-i18n="nav.mcp">MCP</a>
       </nav>
       <div class="header-actions">
-        <button id="lang-toggle" class="lang-btn" type="button" aria-label="Switch language">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"></circle>
-            <path d="M2 12h20"></path>
-            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-          </svg>
-          <span id="lang-label">简体中文</span>
-        </button>
-        <a class="btn btn-secondary btn-sm" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer">GitHub</a>
+        <div id="language-picker" class="language-picker">
+          <button id="lang-toggle" class="lang-btn" type="button" aria-labelledby="lang-caption lang-label" aria-controls="lang-options" aria-expanded="false">
+            <span id="lang-caption" class="visually-hidden" data-i18n="nav.language">Language</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M2 12h20"></path>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+            </svg>
+            <span id="lang-label" lang="en">English</span>
+            <svg class="lang-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m4 6 4 4 4-4"></path>
+            </svg>
+          </button>
+          <div id="lang-options" class="lang-options" hidden>
+            <button class="lang-option" type="button" data-site-locale="en" aria-pressed="true" lang="en">English</button>
+            <button class="lang-option" type="button" data-site-locale="zh" aria-pressed="false" lang="zh-CN">简体中文</button>
+          </div>
+        </div>
+        <a class="btn btn-secondary btn-sm github-link" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer">
+          <img src="./github.svg" alt="" width="16" height="16" />
+          <span>GitHub</span>
+          <span class="github-stars" data-github-stars hidden><span aria-hidden="true">★</span> <span class="visually-hidden" data-i18n="github.stars">Stars</span> <span data-github-star-count></span></span>
+        </a>
         <a class="btn btn-primary btn-sm" data-app-link href="https://app.kioskai.dev" data-i18n="nav.console">Open Console</a>
       </div>
     </div>
@@ -58,7 +72,11 @@
           </p>
           <div class="hero-cta">
             <a class="btn btn-primary" data-app-link href="https://app.kioskai.dev" data-i18n="hero.ctaPrimary">Launch Console</a>
-            <a class="btn btn-secondary" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer" data-i18n="hero.ctaGithub">View on GitHub</a>
+            <a class="btn btn-secondary github-link" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer">
+              <img src="./github.svg" alt="" width="16" height="16" />
+              <span data-i18n="hero.ctaGithub">View on GitHub</span>
+              <span class="github-stars" data-github-stars hidden><span aria-hidden="true">★</span> <span class="visually-hidden" data-i18n="github.stars">Stars</span> <span data-github-star-count></span></span>
+            </a>
             <a class="btn btn-secondary" href="https://github.com/du0wen/kiosk/blob/main/docs/04-配置与部署运维.md" target="_blank" rel="noreferrer" data-i18n="hero.ctaSelfHost">Self-Host Guide</a>
           </div>
           <div class="quick-cmd">
@@ -77,7 +95,7 @@
               <div><span class="t-accent">$</span> kiosk publish ./q4-revenue-dashboard.html</div>
               <div class="t-dim" data-i18n="preview.termLine1">Uploading 42.8 KB to Acme Workspace (org-private)...</div>
               <div><span class="t-green">✓</span> <span data-i18n="preview.termLine2">Published</span> <span class="t-accent">https://app.kioskai.dev/v/k8f2m9p4x1q7</span></div>
-              <div class="t-dim">&nbsp;&nbsp;sandbox → https://&lt;serve-origin&gt;/p/k8f2m9p4x1q7</div>
+              <div class="t-dim">&nbsp;&nbsp;<span data-i18n="preview.sandbox">sandbox</span> → https://&lt;serve-origin&gt;/p/k8f2m9p4x1q7</div>
             </div>
           </div>
 
@@ -88,8 +106,8 @@
             </div>
             <div class="shell-preview">
               <div class="shell-watermark" aria-hidden="true">
-                <span>ACME · INTERNAL</span><span>ACME · INTERNAL</span>
-                <span>ACME · INTERNAL</span><span>ACME · INTERNAL</span>
+                <span data-i18n="preview.watermark">ACME · INTERNAL</span><span data-i18n="preview.watermark">ACME · INTERNAL</span>
+                <span data-i18n="preview.watermark">ACME · INTERNAL</span><span data-i18n="preview.watermark">ACME · INTERNAL</span>
               </div>
               <div class="shell-badges">
                 <span class="mini-badge warm">
@@ -240,7 +258,7 @@
           </div>
 
           <div class="arch-card isolated">
-            <span class="arch-domain">SERVE_ORIGIN · isolated domain</span>
+            <span class="arch-domain" data-i18n="arch.serveDomain">SERVE_ORIGIN · isolated domain</span>
             <h3 data-i18n="arch.serveTitle">Stateless Zero-Network Serving</h3>
             <ul class="arch-list">
               <li data-i18n="arch.serve1">Separate origin with zero cookies and zero persistent browser storage</li>
@@ -305,7 +323,7 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <img src="/icon.svg" alt="Kiosk" width="22" height="22" />
+        <img src="./icon.svg" alt="Kiosk" width="22" height="22" />
         <strong>Kiosk</strong>
         <span>·</span>
         <span data-i18n="footer.copy">MIT Licensed · Built for AI coding workflows</span>
@@ -315,11 +333,15 @@
         <a href="https://github.com/du0wen/kiosk/blob/main/docs/03-API与MCP契约.md" target="_blank" rel="noreferrer" data-i18n="footer.mcp">API &amp; MCP</a>
         <a href="https://github.com/du0wen/kiosk/blob/main/SECURITY.md" target="_blank" rel="noreferrer" data-i18n="footer.security">Security</a>
         <a href="https://github.com/du0wen/kiosk/releases" target="_blank" rel="noreferrer" data-i18n="footer.releases">Releases</a>
-        <a href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer" data-i18n="footer.github">GitHub</a>
+        <a class="github-link" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer">
+          <img src="./github.svg" alt="" width="16" height="16" />
+          <span data-i18n="footer.github">GitHub</span>
+          <span class="github-stars" data-github-stars hidden><span aria-hidden="true">★</span> <span class="visually-hidden" data-i18n="github.stars">Stars</span> <span data-github-star-count></span></span>
+        </a>
       </div>
     </div>
   </footer>
 
-  <script src="/app.js" defer></script>
+  <script src="./app.js" defer></script>
 </body>
 </html>
