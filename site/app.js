@@ -1,0 +1,260 @@
+const SITE_CONFIG = {
+  appUrl: "https://app.kioskai.dev",
+  mcpUrl: "https://app.kioskai.dev/mcp",
+  githubUrl: "https://github.com/du0wen/kiosk",
+  releasesUrl: "https://github.com/du0wen/kiosk/releases",
+};
+
+const INSTALL_SNIPPETS = {
+  npm: `npm install -g @kioskai/cli`,
+  unix: `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/du0wen/kiosk/releases/latest/download/kiosk-cli-installer.sh | sh`,
+  windows: `powershell -ExecutionPolicy ByPass -c "irm https://github.com/du0wen/kiosk/releases/latest/download/kiosk-cli-installer.ps1 | iex"`,
+  docker: `git clone https://github.com/du0wen/kiosk.git\ncd kiosk/deploy\ncp .env.example .env\ndocker compose up -d`,
+  go: `go install github.com/du0wen/kiosk/cmd/kiosk@latest`,
+};
+
+const MCP_SNIPPET = `{
+  "mcpServers": {
+    "kiosk": {
+      "type": "http",
+      "url": "${SITE_CONFIG.mcpUrl}",
+      "headers": {
+        "Authorization": "Bearer kiosk_api_..."
+      }
+    }
+  }
+}`;
+
+const I18N = {
+  en: {
+    "nav.features": "Capabilities",
+    "nav.security": "Security",
+    "nav.install": "Quick Start",
+    "nav.mcp": "MCP",
+    "nav.console": "Open Console",
+    "hero.badge": "Open Source · MIT License · v2.0.0",
+    "hero.title": "Publish AI-generated HTML with zero-network isolation.",
+    "hero.sub": "Turn single-file HTML artifacts from Claude Code, Codex, and Cursor into shareable, organization-scoped URLs backed by a single Go binary, strict double-origin CSP sandboxing, full-page watermarks, and native MCP.",
+    "hero.ctaPrimary": "Launch Console",
+    "hero.ctaGithub": "View on GitHub",
+    "hero.ctaSelfHost": "Self-Host Guide",
+    "preview.termLine1": "Uploading 42.8 KB to Acme Workspace (org-private)...",
+    "preview.termLine2": "Published",
+    "preview.shellBadge1": "Org-Private · Signed Gate",
+    "preview.shellBadge2": "CSP: default-src 'none'",
+    "preview.metric1": "Server Memory",
+    "preview.metric2": "SPA Bundle",
+    "preview.metric3": "Outbound Calls",
+    "preview.metric4": "Export Formats",
+    "features.kicker": "Capabilities",
+    "features.title": "Re-engineered in Go for calm, reliable self-hosting",
+    "features.sub": "Move generated dashboards, reports, and interactive prototypes out of local chats without exposing your domain to XSS, cookie theft, or heavy runtime overhead.",
+    "f1.title": "Double-Origin & Zero-Network CSP",
+    "f1.desc": "Console sessions are locked to APP_ORIGIN via __Host- cookies. User HTML runs on an isolated SERVE_ORIGIN inside sandboxed iframes blocking all outbound network requests.",
+    "f2.title": "Single-Binary Go Server & CLI",
+    "f2.desc": "kioskd embeds a 33 KB zero-framework TypeScript SPA and SQL migrations into one static binary; kiosk CLI ships native builds for macOS, Linux, and Windows.",
+    "f3.title": "Stateless MCP & OpenAPI 3.0.3",
+    "f3.desc": "Connect Claude Desktop, Claude Code, Cursor, or Codex directly to POST /mcp with scoped API tokens, backed by a single frozen OpenAPI 3.0.3 contract.",
+    "f4.title": "Org Templates & Full-Page Watermarks",
+    "f4.desc": "Curate versioned HTML style templates with one-click rollback, customize organization branding, and enforce tamper-resistant diagonal viewer watermarks.",
+    "f5.title": "Multi-Backend Storage & Recycle Bin",
+    "f5.desc": "Configure Local Disk, S3, Cloudflare R2, MinIO, or Vercel Blob online with AES-256-GCM credential encryption, live object migration, and soft-delete recovery.",
+    "f6.title": "Optional Air-Gapped Renderer",
+    "f6.desc": "Export Markdown and self-contained HTML natively in Go with zero external dependencies, or enable the isolated Playwright profile for pixel-accurate PDF, PNG, and JPEG.",
+    "arch.kicker": "Security Architecture",
+    "arch.title": "Defense-in-depth isolation by default",
+    "arch.sub": "Arbitrary AI-generated HTML never shares an origin, cookie jar, or outbound network surface with your workspace console.",
+    "arch.appTitle": "Console, API & Branded Shell",
+    "arch.app1": "Embedded zero-framework SPA, OIDC/password auth, and multi-org RBAC",
+    "arch.app2": "__Host- session cookies strictly bound to APP_ORIGIN",
+    "arch.app3": "OpenAPI 3.0.3 REST endpoints, stateless /mcp, and /v/{id} branded viewer",
+    "arch.app4": "Mints short-lived HMAC serve tokens for organization-private pages",
+    "arch.bridge": "Sandboxed iframe + HMAC Token",
+    "arch.serveTitle": "Stateless Zero-Network Serving",
+    "arch.serve1": "Separate origin with zero cookies and zero persistent browser storage",
+    "arch.serve2": "Strict CSP: default-src 'none'; connect-src 'none'; form-action 'none'",
+    "arch.serve3": "Verifies signed HMAC token gate before serving organization-private HTML",
+    "arch.serve4": "Physically isolated from console credentials, API tokens, and admin routes",
+    "install.kicker": "Quick Start",
+    "install.title": "Install in seconds, self-host anywhere",
+    "install.sub": "Prebuilt static Go binaries for macOS, Linux, and Windows via npm or GitHub Releases, or self-host the entire stack with Docker Compose.",
+    "install.tabNpm": "npm",
+    "install.tabUnix": "macOS / Linux",
+    "install.tabWin": "Windows",
+    "install.tabDocker": "Docker Compose",
+    "install.tabGo": "Go Install",
+    "mcp.kicker": "AI Agent Integration",
+    "mcp.title": "Connect your coding assistant via MCP",
+    "mcp.sub": "Register Kiosk once in Claude Desktop, Claude Code, Cursor, or Codex, then ask your agent to publish generated HTML directly to your workspace.",
+    "mcp.docsLink": "Read API & MCP specification →",
+    "copy": "Copy",
+    "copied": "Copied",
+    "footer.copy": "MIT Licensed · Built for AI coding workflows",
+    "footer.docs": "Self-Hosting",
+    "footer.mcp": "API & MCP",
+    "footer.security": "Security",
+    "footer.releases": "Releases",
+    "footer.github": "GitHub",
+  },
+  zh: {
+    "nav.features": "核心特性",
+    "nav.security": "安全架构",
+    "nav.install": "快速上手",
+    "nav.mcp": "MCP 集成",
+    "nav.console": "打开控制台",
+    "hero.badge": "开源项目 · MIT 协议 · v2.0.0",
+    "hero.title": "一键发布 AI 生成的 HTML，零外网沙盒隔离。",
+    "hero.sub": "以单个静态 Go 二进制承载全栈服务，将 Claude Code、Codex、Cursor 生成的自包含 HTML 作品一键发布为组织内或公开可分享链接，内置双源隔离、整页防篡改水印与原生 MCP 协议。",
+    "hero.ctaPrimary": "进入在线控制台",
+    "hero.ctaGithub": "访问代码仓库",
+    "hero.ctaSelfHost": "自托管部署指南",
+    "preview.termLine1": "正在上传 42.8 KB 至 Acme 工作区（仅组织成员可见）...",
+    "preview.termLine2": "发布成功",
+    "preview.shellBadge1": "组织私有 · 签名令牌门",
+    "preview.shellBadge2": "CSP: default-src 'none'",
+    "preview.metric1": "服务端常驻内存",
+    "preview.metric2": "前端静态包体积",
+    "preview.metric3": "外部网络请求",
+    "preview.metric4": "支持导出格式",
+    "features.kicker": "核心能力",
+    "features.title": "以 Go 全栈重构，回归轻量与可靠的自托管体验",
+    "features.sub": "把本地对话里的仪表盘、分析报告与交互原型安全地分享给团队与客户，彻底阻断跨站脚本、凭证窃取与臃肿运行时负担。",
+    "f1.title": "双源隔离与零外网 CSP",
+    "f1.desc": "控制台会话通过 __Host- Cookie 严格锁死在 APP_ORIGIN；用户 HTML 在独立 SERVE_ORIGIN 的沙盒 iframe 中运行，阻断一切外部网络请求。",
+    "f2.title": "Go 单二进制服务端与命令行",
+    "f2.desc": "kioskd 将 33 KB 零框架前端与数据库迁移内嵌为单一静态可执行文件；kiosk 命令行覆盖 macOS、Linux 与 Windows 原生预编译包。",
+    "f3.title": "无状态 MCP 与 OpenAPI 3.0.3",
+    "f3.desc": "通过无状态 POST /mcp 端点直连 Claude Desktop、Claude Code、Cursor 与 Codex，全端共享唯一冻结的 OpenAPI 3.0.3 契约。",
+    "f4.title": "组织模板库与整页动态水印",
+    "f4.desc": "支持多版本 HTML 样式模板管理与一键回滚，提供组织品牌色定制及防篡改斜向整页水印，在网页浏览与导出中同步生效。",
+    "f5.title": "多后端加密存储与管理回收站",
+    "f5.desc": "在线配置本地磁盘、S3、Cloudflare R2、MinIO 或 Vercel Blob，内置 AES-256-GCM 密钥落盘加密、存量在线迁移与软删除恢复。",
+    "f6.title": "按需启用的断网渲染服务",
+    "f6.desc": "Go 服务端原生零依赖导出 Markdown 与自包含 HTML；需要高清 PDF、PNG 与 JPEG 时，仅需开启隔离的 Playwright 渲染容器。",
+    "arch.kicker": "安全架构",
+    "arch.title": "默认开启纵深隔离边界",
+    "arch.sub": "任意用户或 AI 生成的 HTML 永远不会与工作区控制台共享域名、Cookie 存储或外部网络通道。",
+    "arch.appTitle": "控制台、API 与品牌预览外壳",
+    "arch.app1": "内嵌零框架前端控制台、OIDC 与密码认证及多组织权限控制",
+    "arch.app2": "__Host- 会话 Cookie 严格绑定于 APP_ORIGIN",
+    "arch.app3": "OpenAPI 3.0.3 接口、无状态 /mcp 服务与 /v/{id} 品牌预览外壳",
+    "arch.app4": "为组织私有页面实时签发短效 HMAC 访问令牌",
+    "arch.bridge": "沙盒 iframe + HMAC 签名门",
+    "arch.serveTitle": "无状态零外网内容域",
+    "arch.serve1": "独立来源域名，零 Cookie、零持久化存储、完全无状态",
+    "arch.serve2": "严格 CSP：default-src 'none'; connect-src 'none'; form-action 'none'",
+    "arch.serve3": "校验短效签名令牌通过后才返回组织私有 HTML 内容",
+    "arch.serve4": "与主站登录凭证、API 令牌及系统运维接口彻底隔离",
+    "install.kicker": "快速上手",
+    "install.title": "秒级安装命令行，随处私有化部署",
+    "install.sub": "支持通过 npm 或安装脚本一键获取预编译静态二进制，也可通过 Docker Compose 在自有服务器分钟级拉起全套服务。",
+    "install.tabNpm": "npm",
+    "install.tabUnix": "macOS / Linux",
+    "install.tabWin": "Windows",
+    "install.tabDocker": "Docker Compose",
+    "install.tabGo": "Go 源码安装",
+    "mcp.kicker": "AI 助手集成",
+    "mcp.title": "通过 MCP 接入你的编码工具",
+    "mcp.sub": "在 Claude Desktop、Claude Code、Cursor 或 Codex 中配置一次，即可让智能体将生成的 HTML 直接发布到所属工作区。",
+    "mcp.docsLink": "查阅完整 API 与 MCP 契约文档 →",
+    "copy": "复制",
+    "copied": "已复制",
+    "footer.copy": "MIT 开源协议 · 专为 AI 编码工作流打造",
+    "footer.docs": "部署运维指南",
+    "footer.mcp": "API 与 MCP 契约",
+    "footer.security": "安全策略",
+    "footer.releases": "版本发布",
+    "footer.github": "代码仓库",
+  },
+};
+
+function detectLocale() {
+  const saved = localStorage.getItem("kiosk_site_locale") || localStorage.getItem("kiosk_locale");
+  if (saved === "en" || saved === "zh") return saved;
+  return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+let currentLocale = detectLocale();
+let currentTab = "npm";
+
+function applyTranslations() {
+  const dict = I18N[currentLocale] || I18N.en;
+  document.documentElement.lang = currentLocale === "zh" ? "zh-CN" : "en";
+  for (const el of document.querySelectorAll("[data-i18n]")) {
+    const key = el.getAttribute("data-i18n");
+    if (key && dict[key]) el.textContent = dict[key];
+  }
+  const langLabel = document.getElementById("lang-label");
+  if (langLabel) langLabel.textContent = currentLocale === "zh" ? "English" : "简体中文";
+  for (const btn of document.querySelectorAll("[data-copy-btn]")) {
+    if (!btn.classList.contains("copied")) {
+      btn.textContent = dict.copy;
+    }
+  }
+}
+
+function setInstallTab(tab) {
+  currentTab = tab;
+  const codeEl = document.getElementById("install-code");
+  if (codeEl) codeEl.textContent = INSTALL_SNIPPETS[tab] || INSTALL_SNIPPETS.npm;
+  for (const btn of document.querySelectorAll("[data-tab]")) {
+    btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
+  }
+}
+
+async function copyText(text, btn) {
+  const dict = I18N[currentLocale] || I18N.en;
+  try {
+    await navigator.clipboard.writeText(text);
+    btn.classList.add("copied");
+    btn.textContent = dict.copied;
+    setTimeout(() => {
+      btn.classList.remove("copied");
+      btn.textContent = dict.copy;
+    }, 1800);
+  } catch {
+    // Clipboard unavailable
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  for (const el of document.querySelectorAll("[data-app-link]")) {
+    el.setAttribute("href", SITE_CONFIG.appUrl);
+  }
+
+  const mcpEl = document.getElementById("mcp-code");
+  if (mcpEl) mcpEl.textContent = MCP_SNIPPET;
+
+  setInstallTab(currentTab);
+  applyTranslations();
+
+  const langBtn = document.getElementById("lang-toggle");
+  if (langBtn) {
+    langBtn.addEventListener("click", () => {
+      currentLocale = currentLocale === "zh" ? "en" : "zh";
+      localStorage.setItem("kiosk_site_locale", currentLocale);
+      applyTranslations();
+    });
+  }
+
+  for (const btn of document.querySelectorAll("[data-tab]")) {
+    btn.addEventListener("click", () => {
+      setInstallTab(btn.getAttribute("data-tab"));
+    });
+  }
+
+  const heroCopyBtn = document.getElementById("hero-copy-btn");
+  if (heroCopyBtn) {
+    heroCopyBtn.addEventListener("click", () => copyText(INSTALL_SNIPPETS.npm, heroCopyBtn));
+  }
+
+  const installCopyBtn = document.getElementById("install-copy-btn");
+  if (installCopyBtn) {
+    installCopyBtn.addEventListener("click", () => copyText(INSTALL_SNIPPETS[currentTab], installCopyBtn));
+  }
+
+  const mcpCopyBtn = document.getElementById("mcp-copy-btn");
+  if (mcpCopyBtn) {
+    mcpCopyBtn.addEventListener("click", () => copyText(MCP_SNIPPET, mcpCopyBtn));
+  }
+});

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kiosk — Self-Contained HTML Publishing for AI Coding Workflows</title>
+  <meta name="description" content="Single-binary Go server and CLI for publishing AI-generated single-page HTML artifacts into shareable, organization-scoped URLs with zero-network CSP isolation, multi-backend storage, and native MCP." />
+  <meta property="og:title" content="Kiosk — Publish AI-generated HTML with zero-network isolation" />
+  <meta property="og:description" content="Open-source Go HTML publishing platform for Claude Code, Codex, and Cursor with double-origin isolation, zero-framework SPA, org templates, and native MCP." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://kioskai.dev" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <img src="/icon.svg" alt="Kiosk" />
+        <span>Kiosk</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features" data-i18n="nav.features">Capabilities</a>
+        <a href="#security" data-i18n="nav.security">Security</a>
+        <a href="#install" data-i18n="nav.install">Quick Start</a>
+        <a href="#mcp" data-i18n="nav.mcp">MCP</a>
+      </nav>
+      <div class="header-actions">
+        <button id="lang-toggle" class="lang-btn" type="button" aria-label="Switch language">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M2 12h20"></path>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span id="lang-label">简体中文</span>
+        </button>
+        <a class="btn btn-secondary btn-sm" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer">GitHub</a>
+        <a class="btn btn-primary btn-sm" data-app-link href="https://app.kioskai.dev" data-i18n="nav.console">Open Console</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <a class="pill" href="https://github.com/du0wen/kiosk/releases/latest" target="_blank" rel="noreferrer">
+            <span class="pill-dot"></span>
+            <span data-i18n="hero.badge">Open Source · MIT License · v2.0.0</span>
+          </a>
+          <h1 data-i18n="hero.title">Publish AI-generated HTML with zero-network isolation.</h1>
+          <p class="hero-sub" data-i18n="hero.sub">
+            Turn single-file HTML artifacts from Claude Code, Codex, and Cursor into shareable, organization-scoped URLs backed by a single Go binary, strict double-origin CSP sandboxing, full-page watermarks, and native MCP.
+          </p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" data-app-link href="https://app.kioskai.dev" data-i18n="hero.ctaPrimary">Launch Console</a>
+            <a class="btn btn-secondary" href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer" data-i18n="hero.ctaGithub">View on GitHub</a>
+            <a class="btn btn-secondary" href="https://github.com/du0wen/kiosk/blob/main/docs/04-配置与部署运维.md" target="_blank" rel="noreferrer" data-i18n="hero.ctaSelfHost">Self-Host Guide</a>
+          </div>
+          <div class="quick-cmd">
+            <code><span class="prompt">$</span>npm install -g @kioskai/cli</code>
+            <button id="hero-copy-btn" class="copy-btn" data-copy-btn type="button">Copy</button>
+          </div>
+        </div>
+
+        <div class="preview-stack">
+          <div class="window-card terminal">
+            <div class="window-bar">
+              <div class="dots"><span></span><span></span><span></span></div>
+              <span>kiosk v2.0.0</span>
+            </div>
+            <div class="terminal-body">
+              <div><span class="t-accent">$</span> kiosk publish ./q4-revenue-dashboard.html</div>
+              <div class="t-dim" data-i18n="preview.termLine1">Uploading 42.8 KB to Acme Workspace (org-private)...</div>
+              <div><span class="t-green">✓</span> <span data-i18n="preview.termLine2">Published</span> <span class="t-accent">https://app.kioskai.dev/v/k8f2m9p4x1q7</span></div>
+              <div class="t-dim">&nbsp;&nbsp;sandbox → https://&lt;serve-origin&gt;/p/k8f2m9p4x1q7</div>
+            </div>
+          </div>
+
+          <div class="window-card">
+            <div class="window-bar">
+              <div class="dots"><span></span><span></span><span></span></div>
+              <span>app.kioskai.dev/v/k8f2m9p4x1q7</span>
+            </div>
+            <div class="shell-preview">
+              <div class="shell-watermark" aria-hidden="true">
+                <span>ACME · INTERNAL</span><span>ACME · INTERNAL</span>
+                <span>ACME · INTERNAL</span><span>ACME · INTERNAL</span>
+              </div>
+              <div class="shell-badges">
+                <span class="mini-badge warm">
+                  <span class="mini-badge-dot"></span>
+                  <span data-i18n="preview.shellBadge1">Org-Private · Signed Gate</span>
+                </span>
+                <span class="mini-badge" data-i18n="preview.shellBadge2">CSP: default-src 'none'</span>
+              </div>
+              <div class="mock-bars">
+                <div class="mock-metric">
+                  <div class="label" data-i18n="preview.metric1">Server Memory</div>
+                  <div class="val">&lt; 40 MB</div>
+                </div>
+                <div class="mock-metric">
+                  <div class="label" data-i18n="preview.metric2">SPA Bundle</div>
+                  <div class="val">33 KB</div>
+                </div>
+                <div class="mock-metric">
+                  <div class="label" data-i18n="preview.metric3">Outbound Calls</div>
+                  <div class="val">0</div>
+                </div>
+                <div class="mock-metric">
+                  <div class="label" data-i18n="preview.metric4">Export Formats</div>
+                  <div class="val">5</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="features.kicker">Capabilities</div>
+          <h2 data-i18n="features.title">Re-engineered in Go for calm, reliable self-hosting</h2>
+          <p data-i18n="features.sub">
+            Move generated dashboards, reports, and interactive prototypes out of local chats without exposing your domain to XSS, cookie theft, or heavy runtime overhead.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+            </div>
+            <h3 data-i18n="f1.title">Double-Origin &amp; Zero-Network CSP</h3>
+            <p data-i18n="f1.desc">Console sessions are locked to APP_ORIGIN via __Host- cookies. User HTML runs on an isolated SERVE_ORIGIN inside sandboxed iframes blocking all outbound network requests.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4 17 10 11 4 5"></polyline>
+                <line x1="12" y1="19" x2="20" y2="19"></line>
+              </svg>
+            </div>
+            <h3 data-i18n="f2.title">Single-Binary Go Server &amp; CLI</h3>
+            <p data-i18n="f2.desc">kioskd embeds a 33 KB zero-framework TypeScript SPA and SQL migrations into one static binary; kiosk CLI ships native builds for macOS, Linux, and Windows.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              </svg>
+            </div>
+            <h3 data-i18n="f3.title">Stateless MCP &amp; OpenAPI 3.0.3</h3>
+            <p data-i18n="f3.desc">Connect Claude Desktop, Claude Code, Cursor, or Codex directly to POST /mcp with scoped API tokens, backed by a single frozen OpenAPI 3.0.3 contract.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </div>
+            <h3 data-i18n="f4.title">Org Templates &amp; Full-Page Watermarks</h3>
+            <p data-i18n="f4.desc">Curate versioned HTML style templates with one-click rollback, customize organization branding, and enforce tamper-resistant diagonal viewer watermarks.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+              </svg>
+            </div>
+            <h3 data-i18n="f5.title">Multi-Backend Storage &amp; Recycle Bin</h3>
+            <p data-i18n="f5.desc">Configure Local Disk, S3, Cloudflare R2, MinIO, or Vercel Blob online with AES-256-GCM credential encryption, live object migration, and soft-delete recovery.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+            </div>
+            <h3 data-i18n="f6.title">Optional Air-Gapped Renderer</h3>
+            <p data-i18n="f6.desc">Export Markdown and self-contained HTML natively in Go with zero external dependencies, or enable the isolated Playwright profile for pixel-accurate PDF, PNG, and JPEG.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="security" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="arch.kicker">Security Architecture</div>
+          <h2 data-i18n="arch.title">Defense-in-depth isolation by default</h2>
+          <p data-i18n="arch.sub">
+            Arbitrary AI-generated HTML never shares an origin, cookie jar, or outbound network surface with your workspace console.
+          </p>
+        </div>
+
+        <div class="arch-grid">
+          <div class="arch-card">
+            <span class="arch-domain">APP_ORIGIN · app.kioskai.dev</span>
+            <h3 data-i18n="arch.appTitle">Console, API &amp; Branded Shell</h3>
+            <ul class="arch-list">
+              <li data-i18n="arch.app1">Embedded zero-framework SPA, OIDC/password auth, and multi-org RBAC</li>
+              <li data-i18n="arch.app2">__Host- session cookies strictly bound to APP_ORIGIN</li>
+              <li data-i18n="arch.app3">OpenAPI 3.0.3 REST endpoints, stateless /mcp, and /v/{id} branded viewer</li>
+              <li data-i18n="arch.app4">Mints short-lived HMAC serve tokens for organization-private pages</li>
+            </ul>
+          </div>
+
+          <div class="arch-divider">
+            <div class="arch-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </div>
+            <span data-i18n="arch.bridge">Sandboxed iframe + HMAC Token</span>
+          </div>
+
+          <div class="arch-card isolated">
+            <span class="arch-domain">SERVE_ORIGIN · isolated domain</span>
+            <h3 data-i18n="arch.serveTitle">Stateless Zero-Network Serving</h3>
+            <ul class="arch-list">
+              <li data-i18n="arch.serve1">Separate origin with zero cookies and zero persistent browser storage</li>
+              <li data-i18n="arch.serve2">Strict CSP: default-src 'none'; connect-src 'none'; form-action 'none'</li>
+              <li data-i18n="arch.serve3">Verifies signed HMAC token gate before serving organization-private HTML</li>
+              <li data-i18n="arch.serve4">Physically isolated from console credentials, API tokens, and admin routes</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <div class="container split-2">
+        <div>
+          <div class="section-head">
+            <div class="section-kicker" data-i18n="install.kicker">Quick Start</div>
+            <h2 data-i18n="install.title">Install in seconds, self-host anywhere</h2>
+            <p data-i18n="install.sub">
+              Prebuilt static Go binaries for macOS, Linux, and Windows via npm or GitHub Releases, or self-host the entire stack with Docker Compose.
+            </p>
+          </div>
+          <div class="panel">
+            <div class="tab-bar-wrap">
+              <div class="tab-bar" role="tablist">
+                <button class="tab-btn active" type="button" data-tab="npm" data-i18n="install.tabNpm">npm</button>
+                <button class="tab-btn" type="button" data-tab="unix" data-i18n="install.tabUnix">macOS / Linux</button>
+                <button class="tab-btn" type="button" data-tab="windows" data-i18n="install.tabWin">Windows</button>
+                <button class="tab-btn" type="button" data-tab="docker" data-i18n="install.tabDocker">Docker Compose</button>
+                <button class="tab-btn" type="button" data-tab="go" data-i18n="install.tabGo">Go Install</button>
+              </div>
+            </div>
+            <div class="code-block-wrap">
+              <pre><code id="install-code"></code></pre>
+              <button id="install-copy-btn" class="copy-btn" data-copy-btn type="button">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="mcp">
+          <div class="section-head">
+            <div class="section-kicker" data-i18n="mcp.kicker">AI Agent Integration</div>
+            <h2 data-i18n="mcp.title">Connect your coding assistant via MCP</h2>
+            <p data-i18n="mcp.sub">
+              Register Kiosk once in Claude Desktop, Claude Code, Cursor, or Codex, then ask your agent to publish generated HTML directly to your workspace.
+            </p>
+          </div>
+          <div class="panel">
+            <div class="code-block-wrap">
+              <pre><code id="mcp-code"></code></pre>
+              <button id="mcp-copy-btn" class="copy-btn" data-copy-btn type="button">Copy</button>
+            </div>
+          </div>
+          <p class="docs-inline-link">
+            <a href="https://github.com/du0wen/kiosk/blob/main/docs/03-API与MCP契约.md" target="_blank" rel="noreferrer" data-i18n="mcp.docsLink">Read API &amp; MCP specification →</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="/icon.svg" alt="Kiosk" width="22" height="22" />
+        <strong>Kiosk</strong>
+        <span>·</span>
+        <span data-i18n="footer.copy">MIT Licensed · Built for AI coding workflows</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/du0wen/kiosk/blob/main/docs/04-配置与部署运维.md" target="_blank" rel="noreferrer" data-i18n="footer.docs">Self-Hosting</a>
+        <a href="https://github.com/du0wen/kiosk/blob/main/docs/03-API与MCP契约.md" target="_blank" rel="noreferrer" data-i18n="footer.mcp">API &amp; MCP</a>
+        <a href="https://github.com/du0wen/kiosk/blob/main/SECURITY.md" target="_blank" rel="noreferrer" data-i18n="footer.security">Security</a>
+        <a href="https://github.com/du0wen/kiosk/releases" target="_blank" rel="noreferrer" data-i18n="footer.releases">Releases</a>
+        <a href="https://github.com/du0wen/kiosk" target="_blank" rel="noreferrer" data-i18n="footer.github">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

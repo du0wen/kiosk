@@ -1,0 +1,91 @@
+version: 2
+
+project_name: kiosk
+
+before:
+  hooks:
+    - sh -c "cd web && npm ci --no-audit --no-fund && npm run build"
+    - go mod tidy
+
+builds:
+  - id: kioskd
+    main: ./cmd/kioskd
+    binary: kioskd
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.Version={{.Version}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+  - id: kiosk
+    main: ./cmd/kiosk
+    binary: kiosk
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/du0wen/kiosk/internal/cli.Version={{.Version}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: kiosk-server
+    builds:
+      - kioskd
+    name_template: "kioskd_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+      - deploy/docker-compose.yml
+      - deploy/.env.example
+
+  - id: kiosk-cli
+    builds:
+      - kiosk
+    name_template: "kiosk_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+release:
+  extra_files:
+    - glob: ./scripts/kiosk-cli-installer.sh
+    - glob: ./scripts/kiosk-cli-installer.ps1
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^chore:"
+      - "^test:"

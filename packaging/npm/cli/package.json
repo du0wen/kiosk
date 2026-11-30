@@ -1,0 +1,49 @@
+{
+  "name": "@kioskai/cli",
+  "version": "2.0.0",
+  "description": "Official CLI for Kiosk — publish self-contained HTML artifacts with zero-network isolation",
+  "license": "MIT",
+  "homepage": "https://kioskai.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/du0wen/kiosk.git",
+    "directory": "packaging/npm/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/du0wen/kiosk/issues"
+  },
+  "keywords": [
+    "kiosk",
+    "html",
+    "mcp",
+    "claude-code",
+    "codex",
+    "cursor",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ],
+  "bin": {
+    "kiosk": "bin/kiosk.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "install.js",
+    "README.md"
+  ],
+  "scripts": {
+    "postinstall": "node ./install.js",
+    "test": "node --test ./install.test.mjs"
+  }
+}

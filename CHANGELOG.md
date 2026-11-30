@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to Kiosk are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/lang/zh-CN/).
+
+## [Unreleased]
+
+## [2.0.0] - 2026-11-30
+
+### Changed
+- Re-architected Kiosk into a Go-first modular monorepo (`kioskd` single-binary server + `kiosk` cross-platform Go CLI + public `pkg/client` SDK + embedded ~33 KB zero-framework TypeScript SPA + optional `render/` Playwright container), archiving the v1 Next.js + Rust codebase under `legacy/v0.1` while preserving 100% CLI & API compatibility.
+- Migrated and redesigned `site/` (`kioskai.dev` static portal) and all `web/` console views, `/v/{id}` viewer header (`internal/server/serving/serving.go`), and CLI login callback (`internal/cli/login.go`) under the **Claude Editorial Warmth** specification (`docs/09-UI与样式规范.md`: `#FAF9F5` parchment canvas, `#F3F1EA` warm stone, `#C96442` terracotta accent, `Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`, custom `selectBox` dropdowns, pill switches, `⋯` action menus, zero ad-hoc inline `style:`, and 100% `zh`/`en` copy parity).
+- Reorganized System Admin (`/admin/*`) into 4 single-responsibility tabs: `系统状态` (`/admin/overview` with overall health beacon banner and 4 three-layer traffic-light telemetry cards showing probe latency), `存储配置` (`/admin/storage` with multi-backend profile management & online Backfill/Repoint migration jobs), `内容治理` (`/admin/reports`), and `回收站` (`/admin/recycle`).
+- Implemented full mobile & narrow-viewport responsive adaptation (`≤ 880px` / `≤ 640px`): sticky `.mobile-topbar` + off-canvas slide-over `.sidebar` drawer, collapsible desktop sidebar, horizontal `.table-scroll` wrappers with `document.body`-anchored floating `⋯` menus, and single-row swipeable `.segmented-tabs`.
+
+### Added
+- Added `@kioskai/cli` zero-dependency npm wrapper (`packaging/npm/cli`) with SHA-256 `checksums.txt` verification, POSIX & PowerShell release installers (`scripts/kiosk-cli-installer.sh`, `scripts/kiosk-cli-installer.ps1`), `.goreleaser.yaml`, `.github/workflows/{ci.yml,release.yml}` (including `publish-npm`), and 3-stage `deploy/Dockerfile.kioskd`.
+- Added System Admin Recycle Bin & Page Restore (`GET /api/admin/pages/deleted`, `POST /api/admin/pages/{id}/restore`, `/admin/recycle`), Owner Workspace Danger Zone (ownership transfer & workspace deletion in `/settings/general`), and HTML Template Version History & Restore modal (`/settings/templates`).
+- Implemented full Go CLI (`cmd/kiosk` + `internal/cli`) supporting all 12 commands (`login`, `logout`, `whoami`, `publish`, `share`, `export`, `list`, `open`, `delete`, `templates`, `template`, `install-skill`) with `~/.config/kiosk/config.json` and `.kiosk/pages.json` compatibility.
+- Implemented `kioskd` core engine (`config`, `db/sqlc` on 20 UUIDv7 + `timestamptz` PostgreSQL tables, `storage` with Local/S3/R2/MinIO/Vercel Blob + AES-256-GCM credentials, `auth` with Argon2id/Session/OAuth/OIDC PKCE/RBAC, `protection`, `renderclient`, `service`, `api` frozen OpenAPI `3.0.3`, `setup`, dual-origin `serving`, and stateless `POST /mcp`).

@@ -1,197 +1,156 @@
 # Kiosk
 
-> **Self-contained HTML sharing and publishing platform designed for AI coding assistants (Claude Code, Codex, Cursor, etc.).**
-> Publish AI-generated single-page HTML artifacts into shareable, access-controlled URLs with strict zero-network CSP isolation, organization multi-tenancy, and MCP integration.
+> **Self-contained HTML sharing and publishing platform for AI coding assistants (Claude Code, Codex, Cursor).**
+> Publish AI-generated single-page HTML artifacts into shareable, access-controlled URLs backed by a single Go binary, strict double-origin zero-network CSP isolation, organization multi-tenancy, and native MCP.
 
-[![Website](https://img.shields.io/badge/Website-kioskai.dev-0f766e)](https://kioskai.dev)
+[![Website](https://img.shields.io/badge/Website-kioskai.dev-c96442)](https://kioskai.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue)](https://www.typescriptlang.org/)
-[![Rust CLI](https://img.shields.io/badge/CLI-Rust-orange)](packages/cli/)
-[![Model Context Protocol](https://img.shields.io/badge/MCP-2.0-green)](docs/mcp.md)
+[![Go](https://img.shields.io/badge/Go-1.26+-00ADD8)](go.mod)
+[![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0.3-6BA539)](api/openapi.yaml)
+[![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-2e6f40)](docs/03-API与MCP契约.md)
 
 ---
 
-## 💡 Why Kiosk?
+## Why Kiosk?
 
-AI coding assistants frequently generate rich, interactive, self-contained single-page HTML artifacts (prototypes, dashboards, reports, mini-tools). However:
-- Artifacts locked within local chats or IDEs cannot be easily shared with teammates or external clients.
-- Uploading arbitrary AI-generated HTML to standard web hosting presents severe **Cross-Site Scripting (XSS)** and **data exfiltration** security risks.
-- Existing tools lack versioning, organization team boundaries, and native AI tool protocol (MCP) support.
+AI coding assistants generate rich, interactive single-page HTML artifacts (dashboards, reports, prototypes, mini-tools), yet sharing them safely across a team is painful:
+- Artifacts trapped in local chats cannot be shared via clean URLs or updated in place.
+- Hosting arbitrary AI-generated HTML on your primary domain introduces **XSS**, **session theft**, and **data exfiltration** risks.
+- Heavy multi-service Node/Next.js stacks add unnecessary operational and memory overhead for self-hosting.
 
-**Kiosk solves this cleanly:**
-- 🛡️ **Double-Origin Isolation & Zero-Network CSP:** The console/API (`APP_ORIGIN`) and the served content (`SERVE_ORIGIN`) run on completely separate registrable domains. Rendered HTML executes inside sandboxed iframes with strict Content Security Policies that block all external network access.
-- ⚡ **Native Rust CLI (`kiosk`):** Sub-second publishing, token management, and format export via lightweight native binaries.
-- 🤖 **Native Model Context Protocol (MCP):** Connects directly with Claude Desktop, Claude Code, Cursor, and Codex via standard MCP tools.
-- 👥 **Multi-Tenant Organizations & Access Control:** Pages are private to your organization by default, with optional explicit public sharing, signed-token access gates, and read-only version snapshots.
-- 📄 **Air-Gapped Document Export:** Native conversion to Markdown, HTML, and isolated Chromium-rendered PDF/PNG/JPEG with organization branding and watermarks.
+**Kiosk v2 solves this with a calm, Go-first architecture:**
+- **Double-Origin Isolation & Zero-Network CSP:** Console sessions (`__Host-` cookies) live exclusively on `APP_ORIGIN`, while user HTML renders on an isolated `SERVE_ORIGIN` inside sandboxed iframes with `default-src 'none'; connect-src 'none'; form-action 'none'`.
+- **Single-Binary Go Server (`kioskd`):** Embeds a ~33 KB zero-framework TypeScript SPA (`web/`) and SQL migrations into one static binary (`< 40 MB` idle RSS).
+- **Native Go CLI (`kiosk`) & Go SDK (`pkg/client`):** Cross-platform static binaries (`macOS`, `Linux`, `Windows`) with loopback OIDC PKCE login, same-URL updates, template lookup, and 100% compatibility with v1 `~/.config/kiosk/config.json` and `.kiosk/pages.json`.
+- **Stateless MCP & Frozen OpenAPI `3.0.3`:** Direct `POST /mcp` integration for Claude Desktop, Claude Code, Cursor, and Codex using scoped `kiosk_api_*` tokens.
+- **Multi-Backend Storage & Admin Governance:** Online configuration and live migration across Local Disk, S3, Cloudflare R2, MinIO, and Vercel Blob (AES-256-GCM encrypted credentials), versioned org HTML templates, diagonal viewer watermarks, and a cross-workspace soft-delete Recycle Bin.
+- **Optional Air-Gapped Renderer (`render/`):** Markdown and HTML exports work natively in Go with zero external runtime; enable the isolated Playwright container profile only when pixel-accurate PDF/PNG/JPEG rendering is needed.
 
 ---
 
-## 🏛️ Security Architecture
+## Security Architecture
 
-```
+```text
 User / AI Agent
       │
       ├───────────────────────┬────────────────────────┐
       ▼                       ▼                        ▼
-[Rust CLI / MCP]       [Web Console]           [Direct Serving]
+[Go CLI / MCP]         [Embedded Web SPA]       [Direct Serving]
       │                       │                        │
       ▼                       ▼                        │
 ┌───────────────────────────────────────┐              │
-│ APP_ORIGIN (e.g. app.kiosk.sh)        │              │
-│ - Next.js App Router                  │              │
-│ - Better Auth (OAuth / OIDC / Tokens) │              │
-│ - REST v1 APIs & MCP Server (/mcp)    │              │
-│ - Storage Layer (Neon / S3 / R2)      │              │
+│ APP_ORIGIN (e.g. app.kioskai.dev)     │              │
+│ - Single Go binary (kioskd)           │              │
+│ - OIDC / OAuth / Argon2id + RBAC      │              │
+│ - OpenAPI 3.0.3 REST & POST /mcp      │              │
+│ - PostgreSQL + Local / S3 / R2 / Blob │              │
 └───────────────────────────────────────┘              │
       │                                                │
-      ▼ (Branded Shell /v/:id)                         ▼
+      ▼ (Branded Viewer /v/{id})                       ▼
 ┌──────────────────────────────────────────────────────────────┐
-│ SERVE_ORIGIN (e.g. serve.kiosk.sh)                           │
-│ - Isolated Sandboxed iframe (/p/:id)                         │
-│ - Zero Cookies, Zero Storage, Strictly Stateless             │
-│ - Strict CSP: default-src 'none'; script-src 'unsafe-inline' │
-│ - Signed Token Gate for Organization-Private Pages           │
+│ SERVE_ORIGIN (isolated domain)                               │
+│ - Sandboxed iframe (/p/{id})                                 │
+│ - Zero Cookies, Zero Persistent Storage, Stateless           │
+│ - Strict CSP: default-src 'none'; connect-src 'none'         │
+│ - Short-Lived HMAC Token Gate for Org-Private Pages          │
 └──────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
-### 1. Install CLI
-
-Pre-built binaries are available for macOS, Linux, and Windows (no Rust or Node.js required):
+### 1. Install `kiosk` CLI
 
 ```bash
-# npm (macOS, Linux, Windows — downloads prebuilt native binary)
+# npm (macOS, Linux, Windows — downloads prebuilt static Go binary + verifies SHA-256)
 npm install -g @kioskai/cli
 
-# macOS / Linux (Shell installer)
+# macOS / Linux (POSIX shell installer)
 curl --proto '=https' --tlsv1.2 -LsSf https://github.com/du0wen/kiosk/releases/latest/download/kiosk-cli-installer.sh | sh
 
 # Windows (PowerShell installer)
 powershell -ExecutionPolicy ByPass -c "irm https://github.com/du0wen/kiosk/releases/latest/download/kiosk-cli-installer.ps1 | iex"
 
-# Or build from source via Cargo
-cargo install --path packages/cli
+# Go toolchain
+go install github.com/du0wen/kiosk/cmd/kiosk@latest
 ```
 
 ### 2. Login & Publish
 
 ```bash
-# 1. Login with browser authentication
+# Authenticate via browser (OIDC PKCE loopback) or API token
 kiosk login
 
-# 2. Publish an AI-generated HTML file (defaults to organization-private)
+# Publish an HTML file (organization-private by default; updates same URL on re-run)
 kiosk publish ./dashboard.html
 
-# 3. Publish as publicly accessible
+# Publish publicly
 kiosk publish ./report.html --public
 
-# 4. Export page as PDF or PNG
-kiosk export <page-id> --format pdf -o report.pdf
+# Export as Markdown, HTML, PDF, or PNG
+kiosk export <page-id> --format md -o report.md
 ```
 
-### 3. Connect via MCP (Model Context Protocol)
+### 3. Connect via MCP
 
-Kiosk exposes an MCP server endpoint at `POST /mcp` compatible with `@modelcontextprotocol/server` v2.
-
-In your Claude Desktop configuration (`claude_desktop_config.json`):
+Configure your coding agent (`Claude Desktop`, `Claude Code`, `Cursor`, `Codex`) against `POST /mcp`:
 
 ```json
 {
   "mcpServers": {
     "kiosk": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-fetch", "https://your-kiosk-app.domain/mcp"],
-      "env": {
-        "KIOSK_API_TOKEN": "kiosk_api_..."
+      "type": "http",
+      "url": "https://app.kioskai.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer kiosk_api_..."
       }
     }
   }
 }
 ```
 
-See [`docs/mcp.md`](docs/mcp.md) for full configuration details and Cursor / Claude Code integration instructions.
-
 ---
 
-## 🐳 Self-Hosting & Deployment
-
-Kiosk is designed to be easily deployable both as a managed cloud service and on private infrastructure.
-
-### Quick Start with Docker Compose
+## Self-Hosting
 
 ```bash
-# Clone the repository
 git clone https://github.com/du0wen/kiosk.git
-cd kiosk
-
-# Copy environment template
-cp docker-compose.env.example .env
-
-# Start all services (Web, Postgres, Redis, Render Service)
+cd kiosk/deploy
+cp .env.example .env
+# Edit APP_ORIGIN, SERVE_ORIGIN, POSTGRES_PASSWORD, and MASTER_KEY in .env
 docker compose up -d
+
+# Optional: enable air-gapped PDF/PNG/JPEG Playwright renderer
+docker compose --profile render up -d
 ```
 
-For detailed configuration instructions including reverse proxy and domain setup, refer to [`docs/self-hosting.md`](docs/self-hosting.md).
+Visit `${APP_ORIGIN}/setup` on first launch to initialize your administrator account, default workspace, and storage backend.
 
 ---
 
-## 🛠️ Tech Stack
+## Repository Layout
 
-- **Web Application:** Next.js (App Router), React 19, Tailwind CSS / Vanilla CSS Modules
-- **Authentication:** Better Auth (OIDC, OAuth, Organization Plugins) + Scoped API Tokens
-- **Database & ORM:** PostgreSQL / Neon Serverless via Drizzle ORM
-- **Runtime Protection & Quotas:** Serverless Redis (@upstash/redis) rate limits and tenant quotas
-- **CLI:** Native Rust CLI (`packages/cli/`) with cargo-dist shell, PowerShell, and npm installers
-- **Protocol:** Model Context Protocol (MCP) Stateless Web Standard Transport
-- **Isolated Rendering:** Node.js + Playwright Chromium sandbox (`apps/render/`)
+- [`api/openapi.yaml`](api/openapi.yaml) — Frozen OpenAPI `3.0.3` REST contract
+- [`cmd/kioskd/`](cmd/kioskd) — Single-binary server entrypoint (embeds `web/dist` and SQL migrations)
+- [`cmd/kiosk/`](cmd/kiosk) — Cross-platform Go CLI entrypoint
+- [`pkg/client/`](pkg/client) — Public Go HTTP SDK (zero `internal/server` dependencies)
+- [`internal/server/`](internal/server) — Modular server implementation (`config`, `db`, `storage`, `auth`, `protection`, `service`, `api`, `mcp`, `serving`)
+- [`internal/cli/`](internal/cli) — CLI commands & local state management
+- [`web/`](web) — Zero-framework TypeScript SPA (Claude Editorial Warmth design system)
+- [`render/`](render) — Optional air-gapped Playwright Chromium microservice
+- [`packaging/npm/cli/`](packaging/npm/cli) & [`scripts/`](scripts) — `@kioskai/cli` npm wrapper and shell/PowerShell installers
+- [`site/`](site) — Static landing portal (`kioskai.dev`)
+- [`deploy/`](deploy) — Multi-stage `Dockerfile.kioskd` & `docker-compose.yml`
 
----
+## Development & Verification
 
-## 📂 Repository Structure
-
-```
-├── apps/
-│   ├── web/                # Next.js web app (Console, Setup, Auth, REST v1, MCP, Serving)
-│   │   ├── src/
-│   │   │   ├── app/        # App Router routes
-│   │   │   ├── components/ # Design system & shared UI primitives
-│   │   │   ├── db/         # Drizzle schema & migrations
-│   │   │   ├── i18n/       # Internationalization & EN/ZH message catalogs
-│   │   │   ├── lib/        # Core services (Auth, Storage, Watermark, Templates, Quota)
-│   │   │   └── styles/     # Design tokens & base CSS
-│   │   ├── public/         # Brand icons & static assets
-│   │   └── Dockerfile      # Production container image
-│   ├── render/             # Isolated Chromium export rendering microservice
-│   └── site/               # Static open-source portal (Cloudflare Pages → kioskai.dev)
-├── packages/
-│   └── cli/                # Native Rust CLI & shared agent skill contracts
-├── docs/                   # User & operations documentation
-│   ├── self-hosting.md     # Docker Compose, reverse proxy & setup wizard guide
-│   ├── mcp.md              # Model Context Protocol integration guide
-│   ├── legal/              # AUP, Terms of Service, Privacy Policy
-│   └── operations/         # Backup and restore runbook
-├── scripts/                # Verification, migration, release contract & smoke scripts
-├── docker-compose.yml      # Multi-container self-hosting orchestration
-├── pnpm-workspace.yaml     # pnpm monorepo workspace configuration
-├── SECURITY.md             # Security policy & architecture guarantees
-└── LICENSE                 # MIT Open Source License
+```bash
+make check-boundaries   # Verify strict CLI/SDK vs server package isolation
+make check-openapi      # Validate api/openapi.yaml contract
+make test-web           # Run SPA & installer unit tests
+make test               # Run Go unit & PostgreSQL E2E tests
+make build              # Build web SPA + bin/kioskd + bin/kiosk
 ```
 
----
-
-## 🤝 Contributing
-
-We welcome contributions! Please review our development guidelines:
-- **TDD:** All new features and bug fixes require automated tests (`pnpm test` / `cargo test`).
-- **Isolation:** Never bypass the two-origin security model or relax Content Security Policy headers.
-- **Clean Commits:** Do not include automated tool signatures in commit messages.
-
----
-
-## 📄 License
-
-This project is licensed under the [MIT License](LICENSE).
+Documentation: [`docs/README.md`](docs/README.md) · [`CHANGELOG.md`](CHANGELOG.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)

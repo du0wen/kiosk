@@ -1,0 +1,41 @@
+# 03 - API 与 MCP 契约
+
+## 1. REST OpenAPI 契约规范
+
+唯一契约源：[api/openapi.yaml](../api/openapi.yaml)（冻结为 **OpenAPI `3.0.3`**，兼顾 `oapi-codegen` 与前端 `openapi-typescript` 生成器）。
+
+### 统一错误响应
+所有非 2xx JSON 错误统一采用如下信封格式：
+```json
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Human-readable description"
+  }
+}
+```
+配额超限（`409 Conflict`）额外携带 `quota`、`current`、`limit` 字段（见 `QuotaExceededErrorResponse`）。
+
+### 10 大 Tag 路由域
+1. `system`：`GET /healthz`
+2. `auth`：`/api/auth/{providers,sign-up,sign-in,sign-out}`、`/api/auth/oauth/{provider}/{start,callback}`、`/api/auth/oauth2/{authorize,token}`、`POST /api/cli/token`、`GET /api/v1/me`
+3. `orgs`：`/api/v1/orgs`（列表/创建/切换活跃组织/重命名/删除/所有权转让）、成员管理与 `/api/v1/invitations/{invitationId}`
+4. `pages`：`/api/v1/pages`（`POST` 接收 `text/html` + `X-Kiosk-Title` / `X-Kiosk-Visibility`；`GET` 同时支持 CLI `cursor` 与控制台多维筛选排序）、`/api/v1/pages/{id}`、`/export`、`/view`、`/versions`
+5. `tokens`：`/api/v1/tokens`（列表、创建、吊销）
+6. `templates`：`/api/v1/templates`、`POST /api/v1/templates/import-starters`、`/api/v1/templates/{slug}` 及版本恢复
+7. `settings`：`GET/PATCH /api/v1/settings`（品牌、水印、安全策略与配额用量）
+8. `audit`：`GET /api/v1/audit-logs`、`POST /api/v1/reports`（公开限流举报）
+9. `admin`：`/api/admin/{readiness,signup-policy,unpublish,reports}`、`/api/admin/pages/{deleted,{id}/restore}`（跨工作区软删除与封禁页面回收站及恢复）与 `/api/admin/storage/{profiles,migrations}`
+10. `setup`：`/api/setup/{status,test-db,init-db,test-storage,complete}`（初始化完成后永久锁定）
+
+---
+
+## 2. OpenAPI 之外的协议端点
+
+以下三类端点因非 REST JSON API 不纳入 `api/openapi.yaml`，由专属包承载：
+
+| 端点 | 承载包 | 说明 |
+|---|---|---|
+| `GET /p/{id}` | `internal/server/serving` | 挂载于 `SERVE_ORIGIN`，返回裸 HTML，强制 0 Cookie 与禁止外联的严格 CSP |
+| `GET /v/{id}` | `internal/server/serving` | 挂载于 `APP_ORIGIN`，返回内置轻量品牌预览外壳 HTML |
+| `POST /mcp` | `internal/server/mcp` | 无状态 Streamable HTTP JSON-RPC 2.0，复用 `kiosk_api_` Bearer Token 与 `service/` 用例层 |

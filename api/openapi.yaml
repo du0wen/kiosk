@@ -1,0 +1,3584 @@
+openapi: 3.0.3
+info:
+  title: Kiosk API
+  version: 0.1.0
+  description: >
+    Unified REST contract shared by the official web SPA, custom third-party
+    web UIs, the Go CLI, and SDK consumers. Non-REST protocol endpoints served
+    by kioskd outside OpenAPI: POST /mcp (Streamable HTTP JSON-RPC 2.0 on
+    APP_ORIGIN), GET /v/{id} (lightweight brand shell HTML on APP_ORIGIN), and
+    GET /p/{id} (strict-CSP cookie-free raw HTML serving on SERVE_ORIGIN).
+servers:
+  - url: http://localhost:58671
+    description: Local development kioskd (APP_ORIGIN)
+tags:
+  - name: system
+    description: Liveness and service metadata
+  - name: auth
+    description: Browser sessions, OAuth2/OIDC, CLI PKCE login, and caller identity
+  - name: orgs
+    description: Organizations, active workspace switching, members, and invitations
+  - name: pages
+    description: HTML page publishing, listing, visibility, versions, view metadata, and export
+  - name: tokens
+    description: Personal/organization API tokens (kiosk_api_)
+  - name: templates
+    description: Organization HTML templates and version history
+  - name: settings
+    description: Organization branding, watermark policy, security settings, and quota usage
+  - name: audit
+    description: Organization audit logs and public abuse reporting
+  - name: admin
+    description: System administrator operations, readiness, abuse triage, and storage management
+  - name: setup
+    description: First-run instance setup wizard (locked permanently once completed)
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: getHealthz
+      summary: Service health check
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthzResponse"
+
+  /api/auth/providers:
+    get:
+      tags: [auth]
+      operationId: getAuthProviders
+      summary: List enabled authentication providers and signup policy
+      responses:
+        "200":
+          description: Enabled authentication providers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthProvidersResponse"
+
+  /api/auth/sign-up:
+    post:
+      tags: [auth]
+      operationId: signUpEmail
+      summary: Register an account with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignUpEmailRequest"
+      responses:
+        "201":
+          description: Account created and session cookie established
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/sign-in:
+    post:
+      tags: [auth]
+      operationId: signInEmail
+      summary: Sign in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignInEmailRequest"
+      responses:
+        "200":
+          description: Signed in and session cookie established
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthSessionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/sign-out:
+    post:
+      tags: [auth]
+      operationId: signOut
+      summary: Revoke current browser session and clear session cookie
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Session signed out
+
+  /api/auth/oauth/{provider}/start:
+    parameters:
+      - $ref: "#/components/parameters/OAuthProviderParam"
+    get:
+      tags: [auth]
+      operationId: startOAuthLogin
+      summary: Initiate OAuth2 or OIDC browser sign-in redirect
+      parameters:
+        - name: callbackURL
+          in: query
+          schema:
+            type: string
+            default: /pages
+      responses:
+        "302":
+          description: Redirect to external identity provider
+          headers:
+            Location:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/auth/oauth/{provider}/callback:
+    parameters:
+      - $ref: "#/components/parameters/OAuthProviderParam"
+    get:
+      tags: [auth]
+      operationId: handleOAuthCallback
+      summary: Complete OAuth2 or OIDC callback and set session cookie
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+        - name: error
+          in: query
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect back to console callbackURL
+          headers:
+            Location:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/auth/oauth2/authorize:
+    get:
+      tags: [auth]
+      operationId: authorizeOidcClient
+      summary: OIDC authorization endpoint with PKCE for CLI loopback login
+      security:
+        - SessionCookie: []
+        - {}
+      parameters:
+        - name: response_type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [code]
+        - name: client_id
+          in: query
+          required: true
+          schema:
+            type: string
+            example: kiosk-cli
+        - name: redirect_uri
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uri
+        - name: scope
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code_challenge
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [S256]
+      responses:
+        "302":
+          description: Redirect to sign-in or CLI loopback redirect_uri with code
+          headers:
+            Location:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/auth/oauth2/token:
+    post:
+      tags: [auth]
+      operationId: exchangeOidcToken
+      summary: Exchange authorization code and PKCE verifier for short-lived OIDC token
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/OidcTokenExchangeRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OidcTokenExchangeRequest"
+      responses:
+        "200":
+          description: Short-lived OIDC token response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OidcTokenExchangeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/cli/token:
+    post:
+      tags: [auth]
+      operationId: exchangeCliToken
+      summary: Exchange short-lived OIDC access token for durable kiosk_api_ token
+      security:
+        - OidcBearerAuth: []
+      responses:
+        "200":
+          description: Minted durable CLI API token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CliTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Return caller identity, active organization, and role
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Authenticated caller profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/orgs:
+    get:
+      tags: [orgs]
+      operationId: listOrgs
+      summary: List organizations the current user belongs to
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: User organizations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [orgs]
+      operationId: createOrg
+      summary: Create a new organization
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateOrgRequest"
+      responses:
+        "201":
+          description: Created organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/active:
+    post:
+      tags: [orgs]
+      operationId: setActiveOrg
+      summary: Switch active organization on the current session
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetActiveOrgRequest"
+      responses:
+        "200":
+          description: Active organization updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/orgs/{orgId}:
+    parameters:
+      - $ref: "#/components/parameters/OrgIdParam"
+    get:
+      tags: [orgs]
+      operationId: getOrg
+      summary: Get organization detail including usage and quotas
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Organization detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationDetailResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [orgs]
+      operationId: updateOrg
+      summary: Rename organization
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrgRequest"
+      responses:
+        "200":
+          description: Updated organization
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    delete:
+      tags: [orgs]
+      operationId: deleteOrg
+      summary: Delete organization (owner only, cannot delete user's last org)
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteOrgRequest"
+      responses:
+        "204":
+          description: Organization deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/orgs/{orgId}/transfer:
+    parameters:
+      - $ref: "#/components/parameters/OrgIdParam"
+    post:
+      tags: [orgs]
+      operationId: transferOrgOwnership
+      summary: Transfer organization ownership to an existing admin
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferOrgOwnershipRequest"
+      responses:
+        "200":
+          description: Ownership transferred
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/orgs/{orgId}/members:
+    parameters:
+      - $ref: "#/components/parameters/OrgIdParam"
+    get:
+      tags: [orgs]
+      operationId: listOrgMembers
+      summary: List organization members and pending invitations
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Members and pending invitations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgMembersResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/orgs/{orgId}/members/{memberId}:
+    parameters:
+      - $ref: "#/components/parameters/OrgIdParam"
+      - $ref: "#/components/parameters/MemberIdParam"
+    patch:
+      tags: [orgs]
+      operationId: updateOrgMemberRole
+      summary: Update organization member role
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMemberRoleRequest"
+      responses:
+        "200":
+          description: Updated member
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgMember"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [orgs]
+      operationId: removeOrgMember
+      summary: Remove member from organization
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Member removed
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/orgs/{orgId}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/OrgIdParam"
+    post:
+      tags: [orgs]
+      operationId: createOrgInvitation
+      summary: Invite a user by email to join the organization
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvitationRequest"
+      responses:
+        "201":
+          description: Invitation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgInvitation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/QuotaExceeded"
+
+  /api/v1/orgs/{orgId}/invitations/{invitationId}:
+    parameters:
+      - $ref: "#/components/parameters/OrgIdParam"
+      - $ref: "#/components/parameters/InvitationIdParam"
+    delete:
+      tags: [orgs]
+      operationId: cancelOrgInvitation
+      summary: Cancel a pending organization invitation
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Invitation canceled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/invitations/{invitationId}:
+    parameters:
+      - $ref: "#/components/parameters/InvitationIdParam"
+    get:
+      tags: [orgs]
+      operationId: getInvitation
+      summary: Inspect invitation details for accept/reject screen
+      security:
+        - SessionCookie: []
+        - {}
+      responses:
+        "200":
+          description: Invitation metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvitationDetailResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/invitations/{invitationId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/InvitationIdParam"
+    post:
+      tags: [orgs]
+      operationId: acceptInvitation
+      summary: Accept organization invitation
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Invitation accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrganizationSummary"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/invitations/{invitationId}/reject:
+    parameters:
+      - $ref: "#/components/parameters/InvitationIdParam"
+    post:
+      tags: [orgs]
+      operationId: rejectInvitation
+      summary: Reject organization invitation
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Invitation rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/pages:
+    get:
+      tags: [pages]
+      operationId: listPages
+      summary: List pages in active organization (supports CLI cursor and console filters)
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      parameters:
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: visibility
+          in: query
+          schema:
+            type: string
+            enum: [all, org, public]
+            default: all
+        - name: owner
+          in: query
+          description: "'all', 'me', or a creator user UUID"
+          schema:
+            type: string
+            default: all
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [updated_desc, updated_asc, views_desc, title_asc]
+            default: updated_desc
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: Paginated list of pages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [pages]
+      operationId: createPage
+      summary: Publish a new self-contained HTML page
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/KioskTitleHeader"
+        - $ref: "#/components/parameters/KioskVisibilityHeader"
+      requestBody:
+        required: true
+        content:
+          text/html:
+            schema:
+              type: string
+      responses:
+        "201":
+          description: Published page metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageCreateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/QuotaExceeded"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/v1/pages/{id}:
+    parameters:
+      - $ref: "#/components/parameters/PagePublicIdParam"
+    get:
+      tags: [pages]
+      operationId: getPage
+      summary: Get page metadata by public ID
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Page metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [pages]
+      operationId: updatePage
+      summary: Replace page HTML content and append a version snapshot
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/KioskTitleHeader"
+        - $ref: "#/components/parameters/KioskVisibilityHeader"
+      requestBody:
+        required: true
+        content:
+          text/html:
+            schema:
+              type: string
+      responses:
+        "200":
+          description: Updated page summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageUpdateResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/QuotaExceeded"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+    patch:
+      tags: [pages]
+      operationId: patchPage
+      summary: Update page visibility and/or title
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchPageRequest"
+      responses:
+        "200":
+          description: Patched page metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PagePatchResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [pages]
+      operationId: deletePage
+      summary: Soft-delete page
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Page deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/pages/{id}/export:
+    parameters:
+      - $ref: "#/components/parameters/PagePublicIdParam"
+    get:
+      tags: [pages]
+      operationId: exportPage
+      summary: Export page as Markdown, HTML, PDF, PNG, or JPEG
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      parameters:
+        - name: format
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/ExportFormat"
+      responses:
+        "200":
+          description: Exported attachment payload
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            text/markdown:
+              schema:
+                type: string
+            text/html:
+              schema:
+                type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          description: Optional render service is not configured or unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/pages/{id}/view:
+    parameters:
+      - $ref: "#/components/parameters/PagePublicIdParam"
+    get:
+      tags: [pages]
+      operationId: getPageView
+      summary: Return viewer shell metadata, org branding, watermark config, and signed rawUrl
+      security:
+        - SessionCookie: []
+        - {}
+      responses:
+        "200":
+          description: Viewer shell payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageViewResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/pages/{id}/versions:
+    parameters:
+      - $ref: "#/components/parameters/PagePublicIdParam"
+    get:
+      tags: [pages]
+      operationId: listPageVersions
+      summary: List historical versions of a page
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Version history list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageVersionListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/pages/{id}/versions/{versionId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/PagePublicIdParam"
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [pages]
+      operationId: restorePageVersion
+      summary: Restore a historical version as the current page content
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Restored page metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageUpdateResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/tokens:
+    get:
+      tags: [tokens]
+      operationId: listTokens
+      summary: List API tokens in active organization
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Organization API tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiTokenListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    post:
+      tags: [tokens]
+      operationId: createToken
+      summary: Create a new kiosk_api_ token (plaintext returned once)
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApiTokenRequest"
+      responses:
+        "201":
+          description: Newly created API token including one-time plaintext secret
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateApiTokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/QuotaExceeded"
+
+  /api/v1/tokens/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    delete:
+      tags: [tokens]
+      operationId: revokeToken
+      summary: Revoke an API token
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Token revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/templates:
+    get:
+      tags: [templates]
+      operationId: listTemplates
+      summary: List organization templates
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      parameters:
+        - name: category
+          in: query
+          schema:
+            $ref: "#/components/schemas/TemplateCategory"
+      responses:
+        "200":
+          description: Organization templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [templates]
+      operationId: createTemplate
+      summary: Create a new organization template
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTemplateRequest"
+      responses:
+        "201":
+          description: Created template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/templates/import-starters:
+    post:
+      tags: [templates]
+      operationId: importStarterTemplates
+      summary: Import built-in starter templates into the active organization
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Starter templates imported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportStarterTemplatesResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/templates/{slug}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateSlugParam"
+    get:
+      tags: [templates]
+      operationId: getTemplate
+      summary: Get organization template metadata and HTML by slug
+      security:
+        - BearerAuth: []
+        - SessionCookie: []
+      parameters:
+        - name: version
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Template detail with HTML
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [templates]
+      operationId: updateTemplate
+      summary: Update organization template and increment version
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTemplateRequest"
+      responses:
+        "200":
+          description: Updated template detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [templates]
+      operationId: deleteTemplate
+      summary: Soft-delete organization template
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Template deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/templates/{slug}/versions:
+    parameters:
+      - $ref: "#/components/parameters/TemplateSlugParam"
+    get:
+      tags: [templates]
+      operationId: listTemplateVersions
+      summary: List versions of an organization template
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Template version history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateVersionListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/templates/{slug}/versions/{versionNumber}/restore:
+    parameters:
+      - $ref: "#/components/parameters/TemplateSlugParam"
+      - name: versionNumber
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+    post:
+      tags: [templates]
+      operationId: restoreTemplateVersion
+      summary: Restore a previous template version as a new latest version
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Restored template detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/settings:
+    get:
+      tags: [settings]
+      operationId: getOrgSettings
+      summary: Get active organization branding, watermark, security settings, and usage
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Organization settings and usage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgSettingsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+    patch:
+      tags: [settings]
+      operationId: updateOrgSettings
+      summary: Update active organization branding, watermark, or security settings
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOrgSettingsRequest"
+      responses:
+        "200":
+          description: Updated organization settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrgSettings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/audit-logs:
+    get:
+      tags: [audit]
+      operationId: listAuditLogs
+      summary: List audit log events in the active organization
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: action
+          in: query
+          schema:
+            $ref: "#/components/schemas/AuditAction"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audit log entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/reports:
+    post:
+      tags: [audit]
+      operationId: submitAbuseReport
+      summary: Submit an abuse report for a hosted page
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitAbuseReportRequest"
+      responses:
+        "201":
+          description: Abuse report recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbuseReportCreatedResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+
+  /api/admin/readiness:
+    get:
+      tags: [admin]
+      operationId: getAdminReadiness
+      summary: Check runtime dependency readiness (system admins only)
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Dependencies healthy or degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessReport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "503":
+          description: Critical dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessReport"
+
+  /api/admin/signup-policy:
+    get:
+      tags: [admin]
+      operationId: getSignupPolicy
+      summary: Get public signup policy
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Current signup policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignupPolicyResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    patch:
+      tags: [admin]
+      operationId: updateSignupPolicy
+      summary: Update public signup policy
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupPolicyResponse"
+      responses:
+        "200":
+          description: Updated signup policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignupPolicyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/admin/unpublish:
+    post:
+      tags: [admin]
+      operationId: adminUnpublishPage
+      summary: Immediately block/unpublish a page by publicId
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminUnpublishRequest"
+      responses:
+        "200":
+          description: Takedown result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/admin/pages/deleted:
+    get:
+      tags: [admin]
+      operationId: listAdminDeletedPages
+      summary: List soft-deleted and blocked pages across all workspaces (system admins only)
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Soft-deleted and blocked pages
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminInactivePageListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/admin/pages/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/PagePublicIdParam"
+    post:
+      tags: [admin]
+      operationId: adminRestorePage
+      summary: Restore a soft-deleted or blocked page by publicId (system admins only)
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Restore result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/admin/reports:
+    get:
+      tags: [admin]
+      operationId: listAdminReports
+      summary: List abuse reports for triage
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AbuseReportStatus"
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Abuse reports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminReportListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/admin/reports/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    patch:
+      tags: [admin]
+      operationId: updateAdminReport
+      summary: Update abuse report review status
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAdminReportRequest"
+      responses:
+        "200":
+          description: Updated abuse report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AbuseReport"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/admin/storage/profiles:
+    get:
+      tags: [admin]
+      operationId: listStorageProfiles
+      summary: List configured content storage profiles (credentials redacted)
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Storage profiles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageProfileListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [admin]
+      operationId: createStorageProfile
+      summary: Create a new content storage profile
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStorageProfileRequest"
+      responses:
+        "201":
+          description: Created storage profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/admin/storage/profiles/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    patch:
+      tags: [admin]
+      operationId: updateStorageProfile
+      summary: Update storage profile name, config, or credentials
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStorageProfileRequest"
+      responses:
+        "200":
+          description: Updated storage profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [admin]
+      operationId: deleteStorageProfile
+      summary: Delete an unreferenced storage profile
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Storage profile deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/admin/storage/profiles/{id}/test:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    post:
+      tags: [admin]
+      operationId: testStorageProfile
+      summary: Probe connectivity of a storage profile and record health status
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Updated storage profile health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/admin/storage/profiles/{id}/enable:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    post:
+      tags: [admin]
+      operationId: enableStorageProfile
+      summary: Enable a verified storage profile
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Enabled storage profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/admin/storage/profiles/{id}/disable:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    post:
+      tags: [admin]
+      operationId: disableStorageProfile
+      summary: Disable a non-default storage profile
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Disabled storage profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/admin/storage/profiles/{id}/default:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    post:
+      tags: [admin]
+      operationId: setDefaultStorageProfile
+      summary: Promote an enabled storage profile to be the default write target
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Default storage profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageProfile"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/admin/storage/migrations:
+    get:
+      tags: [admin]
+      operationId: listStorageMigrations
+      summary: List storage migration jobs
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Storage migration jobs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageMigrationListResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [admin]
+      operationId: createStorageMigration
+      summary: Start a storage migration or orphan scan job
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStorageMigrationRequest"
+      responses:
+        "201":
+          description: Created storage migration job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageMigration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/admin/storage/migrations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/UuidIdParam"
+    get:
+      tags: [admin]
+      operationId: getStorageMigration
+      summary: Get storage migration job status and recorded failures
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Storage migration detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StorageMigrationDetailResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/setup/status:
+    get:
+      tags: [setup]
+      operationId: getSetupStatus
+      summary: Inspect first-run setup defaults and config writability
+      responses:
+        "200":
+          description: Setup wizard defaults
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupStatusResponse"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/setup/test-db:
+    post:
+      tags: [setup]
+      operationId: testSetupDatabase
+      summary: Test PostgreSQL connectivity during setup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupDatabaseRequest"
+      responses:
+        "200":
+          description: Database connectivity verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/setup/init-db:
+    post:
+      tags: [setup]
+      operationId: initSetupDatabase
+      summary: Run embedded goose PostgreSQL migrations during setup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupDatabaseRequest"
+      responses:
+        "200":
+          description: Migrations applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/setup/test-storage:
+    post:
+      tags: [setup]
+      operationId: testSetupStorage
+      summary: Test candidate storage backend during setup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupTestStorageRequest"
+      responses:
+        "200":
+          description: Storage connectivity verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/setup/complete:
+    post:
+      tags: [setup]
+      operationId: completeSetup
+      summary: Finalize setup, bootstrap admin user & storage profile, and lock setup mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetupCompleteRequest"
+      responses:
+        "200":
+          description: Setup completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupCompleteResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Durable organization API token prefixed with kiosk_api_
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-kiosk_session
+      description: Same-origin HTTP-only session cookie bound to APP_ORIGIN
+    OidcBearerAuth:
+      type: http
+      scheme: bearer
+      description: Short-lived OIDC access token minted by /api/auth/oauth2/token for CLI login
+
+  parameters:
+    OAuthProviderParam:
+      name: provider
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [github, google, oidc]
+    OrgIdParam:
+      name: orgId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    MemberIdParam:
+      name: memberId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InvitationIdParam:
+      name: invitationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PagePublicIdParam:
+      name: id
+      in: path
+      required: true
+      description: 12-character base62 public page identifier
+      schema:
+        type: string
+    UuidIdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TemplateSlugParam:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z0-9][a-z0-9-]{0,63}$"
+    KioskTitleHeader:
+      name: X-Kiosk-Title
+      in: header
+      required: false
+      schema:
+        type: string
+    KioskVisibilityHeader:
+      name: X-Kiosk-Visibility
+      in: header
+      required: false
+      schema:
+        $ref: "#/components/schemas/PageVisibility"
+
+  responses:
+    BadRequest:
+      description: Invalid request parameters or payload
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing, invalid, or expired authentication credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Caller lacks permission or required token scope
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Requested resource was not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Resource state conflict
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    QuotaExceeded:
+      description: Organization quota limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/QuotaExceededErrorResponse"
+    PayloadTooLarge:
+      description: HTML payload exceeds maximum size (2 MiB)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    BadGateway:
+      description: Upstream render microservice returned an error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    ServiceUnavailable:
+      description: Backing storage, protection store, or optional render service unavailable
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    HealthzResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+
+    OkResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+          example: true
+
+    ErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          example: bad_request
+        message:
+          type: string
+          example: Invalid input
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+
+    QuotaExceededErrorDetail:
+      type: object
+      required: [code, message, quota, current, limit]
+      properties:
+        code:
+          type: string
+          example: quota_exceeded
+        message:
+          type: string
+        quota:
+          type: string
+          example: maxPagesPerOrg
+        current:
+          type: integer
+        limit:
+          type: integer
+
+    QuotaExceededErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/QuotaExceededErrorDetail"
+
+    OrgRole:
+      type: string
+      enum: [owner, admin, member]
+
+    PageVisibility:
+      type: string
+      enum: [org, public]
+
+    ExportFormat:
+      type: string
+      enum: [md, html, pdf, png, jpeg]
+
+    TokenScope:
+      type: string
+      enum:
+        - identity:read
+        - pages:read
+        - pages:write
+        - pages:export
+
+    TemplateCategory:
+      type: string
+      enum: [report, proposal, dashboard, doc, deck, custom]
+
+    WatermarkMode:
+      type: string
+      enum: [off, footer, fullpage]
+
+    WatermarkScope:
+      type: string
+      enum: [org_only, all]
+
+    AuditAction:
+      type: string
+      enum:
+        - page.publish
+        - page.update
+        - page.visibility
+        - page.delete
+        - page.restore
+        - page.export
+        - template.create
+        - template.update
+        - template.restore
+        - template.delete
+        - org.branding
+        - org.security
+        - org.transfer
+        - org.delete
+        - member.invite
+        - member.role
+        - member.remove
+        - token.create
+        - token.revoke
+
+    AbuseReportStatus:
+      type: string
+      enum: [pending, reviewed, resolved, dismissed]
+
+    StorageProvider:
+      type: string
+      enum: [filesystem, s3, vercel_blob]
+
+    StorageProfileStatus:
+      type: string
+      enum: [unverified, healthy, degraded, error]
+
+    StorageMigrationKind:
+      type: string
+      enum: [backfill, repoint, purge, orphan_scan, orphan_delete]
+
+    StorageMigrationStatus:
+      type: string
+      enum: [pending, running, completed, completed_with_failures, failed]
+
+    AuthProvidersResponse:
+      type: object
+      required: [emailPassword, github, google, oidc, allowPublicSignup]
+      properties:
+        emailPassword:
+          type: boolean
+        github:
+          type: boolean
+        google:
+          type: boolean
+        oidc:
+          type: boolean
+        oidcDisplayName:
+          type: string
+          nullable: true
+        allowPublicSignup:
+          type: boolean
+
+    SignUpEmailRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+
+    SignInEmailRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+
+    UserSummary:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        avatarUrl:
+          type: string
+          nullable: true
+
+    AuthSessionResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserSummary"
+        activeOrganizationId:
+          type: string
+          format: uuid
+          nullable: true
+
+    OidcTokenExchangeRequest:
+      type: object
+      required: [grant_type, code, client_id, redirect_uri, code_verifier]
+      properties:
+        grant_type:
+          type: string
+          enum: [authorization_code]
+        code:
+          type: string
+        client_id:
+          type: string
+        redirect_uri:
+          type: string
+          format: uri
+        code_verifier:
+          type: string
+
+    OidcTokenExchangeResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+        expires_in:
+          type: integer
+          example: 300
+
+    CliTokenResponse:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          example: kiosk_api_example_secret
+
+    OrganizationRef:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+
+    MeResponse:
+      type: object
+      required: [user, organization, role]
+      properties:
+        user:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/UserSummary"
+        organization:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/OrganizationRef"
+        role:
+          $ref: "#/components/schemas/OrgRole"
+        isSystemAdmin:
+          type: boolean
+
+    OrganizationSummary:
+      type: object
+      required: [id, name, slug, role, isActive, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        logoUrl:
+          type: string
+          nullable: true
+        role:
+          $ref: "#/components/schemas/OrgRole"
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    OrgListResponse:
+      type: object
+      required: [organizations]
+      properties:
+        organizations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrganizationSummary"
+
+    CreateOrgRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        slug:
+          type: string
+          maxLength: 64
+
+    SetActiveOrgRequest:
+      type: object
+      required: [organizationId]
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+
+    UpdateOrgRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+
+    DeleteOrgRequest:
+      type: object
+      required: [confirmName]
+      properties:
+        confirmName:
+          type: string
+
+    TransferOrgOwnershipRequest:
+      type: object
+      required: [targetUserId]
+      properties:
+        targetUserId:
+          type: string
+          format: uuid
+
+    OrgUsageSummary:
+      type: object
+      required: [pageCount, storageBytes, memberCount, activeTokenCount]
+      properties:
+        pageCount:
+          type: integer
+        storageBytes:
+          type: integer
+          format: int64
+        memberCount:
+          type: integer
+        activeTokenCount:
+          type: integer
+
+    OrgQuotaLimits:
+      type: object
+      required: [maxPages, maxStorageBytes, maxMembers, maxActiveTokens]
+      properties:
+        maxPages:
+          type: integer
+        maxStorageBytes:
+          type: integer
+          format: int64
+        maxMembers:
+          type: integer
+        maxActiveTokens:
+          type: integer
+
+    OrganizationDetailResponse:
+      type: object
+      required: [organization, usage, quotas]
+      properties:
+        organization:
+          $ref: "#/components/schemas/OrganizationSummary"
+        usage:
+          $ref: "#/components/schemas/OrgUsageSummary"
+        quotas:
+          $ref: "#/components/schemas/OrgQuotaLimits"
+
+    OrgMember:
+      type: object
+      required: [id, userId, email, role, joinedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+        role:
+          $ref: "#/components/schemas/OrgRole"
+        joinedAt:
+          type: string
+          format: date-time
+
+    OrgInvitation:
+      type: object
+      required: [id, email, role, status, expiresAt, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [admin, member]
+        status:
+          type: string
+          enum: [pending, accepted, rejected, canceled, expired]
+        expiresAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    OrgMembersResponse:
+      type: object
+      required: [members, invitations]
+      properties:
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgMember"
+        invitations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgInvitation"
+
+    UpdateMemberRoleRequest:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [admin, member]
+
+    CreateInvitationRequest:
+      type: object
+      required: [email, role]
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [admin, member]
+
+    InvitationDetailResponse:
+      type: object
+      required: [id, organizationName, email, role, status, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationName:
+          type: string
+        inviterEmail:
+          type: string
+          nullable: true
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [admin, member]
+        status:
+          type: string
+          enum: [pending, accepted, rejected, canceled, expired]
+        expiresAt:
+          type: string
+          format: date-time
+
+    PageSummaryItem:
+      type: object
+      required: [id, url, rawUrl, sizeBytes, viewCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+        rawUrl:
+          type: string
+          format: uri
+        title:
+          type: string
+          nullable: true
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+        sizeBytes:
+          type: integer
+        viewCount:
+          type: integer
+        createdBy:
+          type: string
+          format: uuid
+        creatorName:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PagesWorkspaceSummary:
+      type: object
+      required: [total, publicCount, orgCount, totalViews]
+      properties:
+        total:
+          type: integer
+        publicCount:
+          type: integer
+        orgCount:
+          type: integer
+        totalViews:
+          type: integer
+
+    PageListResponse:
+      type: object
+      required: [pages, nextCursor]
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/PageSummaryItem"
+        nextCursor:
+          type: string
+          nullable: true
+        total:
+          type: integer
+        summary:
+          $ref: "#/components/schemas/PagesWorkspaceSummary"
+
+    PageCreateResponse:
+      type: object
+      required: [id, url, rawUrl, visibility, createdAt]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+        rawUrl:
+          type: string
+          format: uri
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+        createdAt:
+          type: string
+          format: date-time
+
+    PageDetail:
+      type: object
+      required: [id, url, rawUrl, visibility, sizeBytes, viewCount, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+        rawUrl:
+          type: string
+          format: uri
+        title:
+          type: string
+          nullable: true
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+        sizeBytes:
+          type: integer
+        viewCount:
+          type: integer
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PageUpdateResponse:
+      type: object
+      required: [id, url, rawUrl, visibility, updatedAt]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+        rawUrl:
+          type: string
+          format: uri
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+        updatedAt:
+          type: string
+          format: date-time
+
+    PatchPageRequest:
+      type: object
+      properties:
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    PagePatchResponse:
+      type: object
+      required: [id, url, rawUrl, visibility]
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+        rawUrl:
+          type: string
+          format: uri
+        title:
+          type: string
+          nullable: true
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+
+    PageViewWatermark:
+      type: object
+      required: [active, mode, opacity, hideRawLink]
+      properties:
+        active:
+          type: boolean
+        mode:
+          $ref: "#/components/schemas/WatermarkMode"
+        label:
+          type: string
+          nullable: true
+        opacity:
+          type: integer
+          minimum: 4
+          maximum: 25
+        hideRawLink:
+          type: boolean
+
+    PageViewResponse:
+      type: object
+      required: [id, title, visibility, srcUrl, rawUrl, brandName, themeColor, watermark]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+        srcUrl:
+          type: string
+          format: uri
+          description: Raw serve URL (includes signed ?k= serve-token when visibility=org)
+        rawUrl:
+          type: string
+          format: uri
+        brandName:
+          type: string
+        themeColor:
+          type: string
+          example: "#0f766e"
+        watermark:
+          $ref: "#/components/schemas/PageViewWatermark"
+
+    PageVersionItem:
+      type: object
+      required: [id, createdAt, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          nullable: true
+        editor:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+
+    PageVersionListResponse:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PageVersionItem"
+
+    ApiTokenItem:
+      type: object
+      required: [id, name, tokenFingerprint, scopes, createdAt, creator]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        tokenFingerprint:
+          type: string
+          description: First 12 hex characters of SHA-256 tokenHash
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TokenScope"
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+        revokedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        creator:
+          type: string
+
+    ApiTokenListResponse:
+      type: object
+      required: [tokens]
+      properties:
+        tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiTokenItem"
+
+    CreateApiTokenRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TokenScope"
+        expiresInDays:
+          type: integer
+          enum: [30, 90, 365]
+          nullable: true
+
+    CreateApiTokenResponse:
+      type: object
+      required: [token, metadata]
+      properties:
+        token:
+          type: string
+          description: Plaintext kiosk_api_ token (returned only once)
+        metadata:
+          $ref: "#/components/schemas/ApiTokenItem"
+
+    TemplateSummary:
+      type: object
+      required: [id, slug, name, category, version, isDefault, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/TemplateCategory"
+        description:
+          type: string
+          nullable: true
+        promptGuidelines:
+          type: string
+          nullable: true
+        version:
+          type: integer
+        isDefault:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+
+    TemplateListResponse:
+      type: object
+      required: [templates]
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateSummary"
+
+    TemplateDetail:
+      type: object
+      required: [id, slug, name, category, version, isDefault, html, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/TemplateCategory"
+        description:
+          type: string
+          nullable: true
+        promptGuidelines:
+          type: string
+          nullable: true
+        version:
+          type: integer
+        isDefault:
+          type: boolean
+        html:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateTemplateRequest:
+      type: object
+      required: [slug, name, category, html]
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9][a-z0-9-]{0,63}$"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        category:
+          $ref: "#/components/schemas/TemplateCategory"
+        description:
+          type: string
+        promptGuidelines:
+          type: string
+        html:
+          type: string
+          minLength: 1
+        isDefault:
+          type: boolean
+          default: false
+        changeNote:
+          type: string
+
+    UpdateTemplateRequest:
+      type: object
+      required: [name, category, html]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        category:
+          $ref: "#/components/schemas/TemplateCategory"
+        description:
+          type: string
+        promptGuidelines:
+          type: string
+        html:
+          type: string
+          minLength: 1
+        isDefault:
+          type: boolean
+        changeNote:
+          type: string
+
+    ImportStarterTemplatesResponse:
+      type: object
+      required: [importedCount]
+      properties:
+        importedCount:
+          type: integer
+
+    TemplateVersionItem:
+      type: object
+      required: [versionNumber, createdAt]
+      properties:
+        versionNumber:
+          type: integer
+        changeNote:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    TemplateVersionListResponse:
+      type: object
+      required: [versions]
+      properties:
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateVersionItem"
+
+    OrgSettings:
+      type: object
+      required:
+        - organizationName
+        - watermarkMode
+        - watermarkScope
+        - watermarkIncludeViewer
+        - watermarkOpacity
+        - allowPublicPages
+        - allowMemberExport
+      properties:
+        organizationName:
+          type: string
+        themeColor:
+          type: string
+          nullable: true
+        exportWatermark:
+          type: string
+          nullable: true
+        watermarkMode:
+          $ref: "#/components/schemas/WatermarkMode"
+        watermarkScope:
+          $ref: "#/components/schemas/WatermarkScope"
+        watermarkIncludeViewer:
+          type: boolean
+        watermarkOpacity:
+          type: integer
+          minimum: 4
+          maximum: 25
+        allowPublicPages:
+          type: boolean
+        allowMemberExport:
+          type: boolean
+
+    OrgSettingsResponse:
+      type: object
+      required: [settings, usage, quotas]
+      properties:
+        settings:
+          $ref: "#/components/schemas/OrgSettings"
+        usage:
+          $ref: "#/components/schemas/OrgUsageSummary"
+        quotas:
+          $ref: "#/components/schemas/OrgQuotaLimits"
+
+    UpdateOrgSettingsRequest:
+      type: object
+      properties:
+        themeColor:
+          type: string
+          nullable: true
+        exportWatermark:
+          type: string
+          nullable: true
+        watermarkMode:
+          $ref: "#/components/schemas/WatermarkMode"
+        watermarkScope:
+          $ref: "#/components/schemas/WatermarkScope"
+        watermarkIncludeViewer:
+          type: boolean
+        watermarkOpacity:
+          type: integer
+          minimum: 4
+          maximum: 25
+        allowPublicPages:
+          type: boolean
+        allowMemberExport:
+          type: boolean
+
+    AuditLogEntry:
+      type: object
+      required: [id, action, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorUserId:
+          type: string
+          format: uuid
+          nullable: true
+        actorEmail:
+          type: string
+          nullable: true
+        action:
+          $ref: "#/components/schemas/AuditAction"
+        targetType:
+          type: string
+          nullable: true
+        targetId:
+          type: string
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AuditLogListResponse:
+      type: object
+      required: [logs]
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditLogEntry"
+        nextCursor:
+          type: string
+          nullable: true
+
+    SubmitAbuseReportRequest:
+      type: object
+      required: [pageUrl, reason]
+      properties:
+        pageUrl:
+          type: string
+          minLength: 1
+        reason:
+          type: string
+          minLength: 1
+        category:
+          type: string
+          default: phishing
+
+    AbuseReportCreatedResponse:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/AbuseReportStatus"
+
+    AbuseReport:
+      type: object
+      required: [id, pageUrl, category, details, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        pageId:
+          type: string
+          format: uuid
+          nullable: true
+        publicId:
+          type: string
+          nullable: true
+        pageUrl:
+          type: string
+        category:
+          type: string
+        details:
+          type: string
+        status:
+          $ref: "#/components/schemas/AbuseReportStatus"
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminReportListResponse:
+      type: object
+      required: [reports]
+      properties:
+        reports:
+          type: array
+          items:
+            $ref: "#/components/schemas/AbuseReport"
+
+    UpdateAdminReportRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          $ref: "#/components/schemas/AbuseReportStatus"
+
+    DependencyProbeResult:
+      type: object
+      required: [status, latencyMs]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, unavailable, disabled]
+        latencyMs:
+          type: integer
+        errorCode:
+          type: string
+          nullable: true
+
+    ReadinessReport:
+      type: object
+      required: [status, dependencies]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, unavailable]
+        dependencies:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/DependencyProbeResult"
+
+    SignupPolicyResponse:
+      type: object
+      required: [allowPublicSignup]
+      properties:
+        allowPublicSignup:
+          type: boolean
+
+    AdminUnpublishRequest:
+      type: object
+      required: [publicId]
+      properties:
+        publicId:
+          type: string
+        reason:
+          type: string
+
+    AdminInactivePage:
+      type: object
+      required:
+        - publicId
+        - organizationId
+        - organizationName
+        - visibility
+        - sizeBytes
+        - state
+        - updatedAt
+      properties:
+        publicId:
+          type: string
+        title:
+          type: string
+          nullable: true
+        organizationId:
+          type: string
+          format: uuid
+        organizationName:
+          type: string
+        visibility:
+          $ref: "#/components/schemas/PageVisibility"
+        sizeBytes:
+          type: integer
+        state:
+          type: string
+          enum: [deleted, blocked]
+        deletedAt:
+          type: string
+          format: date-time
+          nullable: true
+        deletedByEmail:
+          type: string
+          nullable: true
+        blockedAt:
+          type: string
+          format: date-time
+          nullable: true
+        blockedReason:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+
+    AdminInactivePageListResponse:
+      type: object
+      required: [pages]
+      properties:
+        pages:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminInactivePage"
+
+    StorageProfile:
+      type: object
+      required: [id, name, provider, config, enabled, isDefault, status, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        provider:
+          $ref: "#/components/schemas/StorageProvider"
+        config:
+          type: object
+          additionalProperties: true
+        enabled:
+          type: boolean
+        isDefault:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/StorageProfileStatus"
+        lastCheckedAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastErrorCode:
+          type: string
+          nullable: true
+        objectCount:
+          type: integer
+        storedBytes:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    StorageProfileListResponse:
+      type: object
+      required: [profiles]
+      properties:
+        profiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/StorageProfile"
+
+    CreateStorageProfileRequest:
+      type: object
+      required: [name, provider, config]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        provider:
+          $ref: "#/components/schemas/StorageProvider"
+        config:
+          type: object
+          additionalProperties: true
+        credentials:
+          type: object
+          additionalProperties: true
+
+    UpdateStorageProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        config:
+          type: object
+          additionalProperties: true
+        credentials:
+          type: object
+          additionalProperties: true
+
+    StorageMigration:
+      type: object
+      required:
+        - id
+        - kind
+        - status
+        - processedCount
+        - migratedCount
+        - failedCount
+        - totalBytes
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/StorageMigrationKind"
+        status:
+          $ref: "#/components/schemas/StorageMigrationStatus"
+        sourceProfileId:
+          type: string
+          format: uuid
+          nullable: true
+        targetProfileId:
+          type: string
+          format: uuid
+          nullable: true
+        processedCount:
+          type: integer
+        migratedCount:
+          type: integer
+        failedCount:
+          type: integer
+        totalBytes:
+          type: integer
+          format: int64
+        lastErrorCode:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    StorageMigrationFailure:
+      type: object
+      required: [id, sourceType, sourceId, errorCode, attempts, lastAttemptAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceType:
+          type: string
+          enum: [page, version, content, object]
+        sourceId:
+          type: string
+        errorCode:
+          type: string
+        attempts:
+          type: integer
+        lastAttemptAt:
+          type: string
+          format: date-time
+
+    StorageMigrationListResponse:
+      type: object
+      required: [migrations]
+      properties:
+        migrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/StorageMigration"
+
+    CreateStorageMigrationRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: "#/components/schemas/StorageMigrationKind"
+        sourceProfileId:
+          type: string
+          format: uuid
+          nullable: true
+        targetProfileId:
+          type: string
+          format: uuid
+          nullable: true
+        options:
+          type: object
+          additionalProperties: true
+
+    StorageMigrationDetailResponse:
+      type: object
+      required: [migration, failures]
+      properties:
+        migration:
+          $ref: "#/components/schemas/StorageMigration"
+        failures:
+          type: array
+          items:
+            $ref: "#/components/schemas/StorageMigrationFailure"
+
+    SetupStatusResponse:
+      type: object
+      required: [writable, defaults]
+      properties:
+        writable:
+          type: boolean
+        defaults:
+          type: object
+          required:
+            - appOrigin
+            - serveOrigin
+            - databaseUrl
+            - databaseUrlPresent
+            - localStorageDir
+            - configPath
+          properties:
+            appOrigin:
+              type: string
+              format: uri
+            serveOrigin:
+              type: string
+              format: uri
+            databaseUrl:
+              type: string
+            databaseUrlPresent:
+              type: boolean
+            localStorageDir:
+              type: string
+            configPath:
+              type: string
+
+    SetupDatabaseRequest:
+      type: object
+      required: [databaseUrl]
+      properties:
+        databaseUrl:
+          type: string
+          minLength: 1
+
+    SetupTestStorageRequest:
+      type: object
+      required: [provider]
+      properties:
+        provider:
+          $ref: "#/components/schemas/StorageProvider"
+        config:
+          type: object
+          additionalProperties: true
+        credentials:
+          type: object
+          additionalProperties: true
+
+    SetupCompleteRequest:
+      type: object
+      required: [appOrigin, serveOrigin, databaseUrl, storage, admin]
+      properties:
+        appOrigin:
+          type: string
+          format: uri
+        serveOrigin:
+          type: string
+          format: uri
+        databaseUrl:
+          type: string
+          minLength: 1
+        allowPublicSignup:
+          type: boolean
+          default: false
+        storage:
+          type: object
+          required: [provider]
+          properties:
+            provider:
+              $ref: "#/components/schemas/StorageProvider"
+            name:
+              type: string
+            localDir:
+              type: string
+            config:
+              type: object
+              additionalProperties: true
+            credentials:
+              type: object
+              additionalProperties: true
+        admin:
+          type: object
+          required: [name, email, password]
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 100
+            email:
+              type: string
+              format: email
+            password:
+              type: string
+              minLength: 12
+            workspaceName:
+              type: string
+              maxLength: 80
+        oauth:
+          type: object
+          additionalProperties: true
+
+    SetupCompleteResponse:
+      type: object
+      required: [ok, persistedToDisk]
+      properties:
+        ok:
+          type: boolean
+        persistedToDisk:
+          type: boolean
+        configPath:
+          type: string
+          nullable: true
+        envSnippet:
+          type: string
+          nullable: true
