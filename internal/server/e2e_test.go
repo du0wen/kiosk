@@ -407,10 +407,48 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 			Env:     map[string]string{},
 			BrowserOpener: func(authURL string) error {
 				go func() {
-					resp, gErr := sessClient.HTTPClient.Get(authURL)
-					if gErr == nil {
-						resp.Body.Close()
+					resp, err := noRedirectHTTP.Get(authURL)
+					if err != nil {
+						t.Errorf("open CLI authorization: %v", err)
+						return
 					}
+					resp.Body.Close()
+					consentURL, err := resp.Location()
+					if err != nil || resp.StatusCode != http.StatusFound || consentURL.Path != "/authorize" {
+						t.Errorf("expected CLI consent redirect, got %d %v (%v)", resp.StatusCode, consentURL, err)
+						return
+					}
+					q := consentURL.Query()
+					payload, _ := json.Marshal(map[string]string{
+						"clientId":            q.Get("client_id"),
+						"redirectUri":         q.Get("redirect_uri"),
+						"state":               q.Get("state"),
+						"codeChallenge":       q.Get("code_challenge"),
+						"codeChallengeMethod": q.Get("code_challenge_method"),
+						"scope":               q.Get("scope"),
+						"organizationId":      secondOrgResp.ID,
+						"decision":            "approve",
+					})
+					approved, err := sessClient.HTTPClient.Post(appOrigin+"/api/auth/oauth2/authorize", "application/json", bytes.NewReader(payload))
+					if err != nil {
+						t.Errorf("approve CLI authorization: %v", err)
+						return
+					}
+					var result struct {
+						RedirectURL string `json:"redirectUrl"`
+					}
+					err = json.NewDecoder(approved.Body).Decode(&result)
+					approved.Body.Close()
+					if err != nil || approved.StatusCode != http.StatusOK || result.RedirectURL == "" {
+						t.Errorf("expected approved CLI callback, got %d (%v)", approved.StatusCode, err)
+						return
+					}
+					callback, err := sessClient.HTTPClient.Get(result.RedirectURL)
+					if err != nil {
+						t.Errorf("complete CLI callback: %v", err)
+						return
+					}
+					callback.Body.Close()
 				}()
 				return nil
 			},

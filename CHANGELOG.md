@@ -6,11 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
-## [2.0.2] - 2026-11-30
+## [2.1.0] - 2026-11-30
 
 ### Added
 - Added a Kiosk-styled CLI OAuth consent page (`/authorize`) with explicit single-organization selection, account switching, permission scope breakdown, and cancel (`access_denied`) handling backed by `POST /api/auth/oauth2/authorize` and organization-scoped `oidc_auth_codes` / `oidc_access_tokens`.
 - Added `kiosk orgs` CLI command and `client.ListOrgs` SDK method, and enabled `BearerAuth` (`identity:read` scope) on `GET /api/v1/orgs`.
+
+## [2.0.2] - 2026-11-30
+
+### Added
 - Added a bilingual documentation page to the website with CLI, agent setup, self-hosting, and MCP quick starts.
 - Added English API, MCP, and deployment guides and linked to them from the English website.
 
