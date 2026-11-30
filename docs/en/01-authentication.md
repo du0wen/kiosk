@@ -16,13 +16,13 @@ Sign-in uses an email address and password. When public sign-up is enabled, sele
 
 Email sign-up at `POST /api/auth/sign-up` follows the `allowPublicSignup` policy. Password sign-in at `POST /api/auth/sign-in` verifies an Argon2id hash. GitHub, Google, and enterprise OIDC use `GET /api/auth/oauth/{provider}/start` and its callback, with accounts linked through `user_identities(provider, provider_subject)`.
 
-The CLI keeps the v1 Rust CLI authorization-code and PKCE flow. It starts a loopback listener and opens `GET /api/auth/oauth2/authorize` with `client_id=kiosk-cli`, a loopback redirect, and an `S256` challenge. After browser sign-in, a short-lived authorization code returns to the listener. The CLI exchanges it at `POST /api/auth/oauth2/token` using its verifier, then calls `POST /api/cli/token` for the API token saved in `~/.config/kiosk/config.json`.
+The CLI keeps the v1 Rust CLI authorization-code and PKCE flow. It starts a loopback listener and opens `GET /api/auth/oauth2/authorize` with `client_id=kiosk-cli`, a loopback redirect, and an `S256` challenge. After browser sign-in, `kioskd` redirects to the `/authorize` consent page, where the user selects a single organization to authorize, reviews the requested scopes, and approves or denies via `POST /api/auth/oauth2/authorize`. Approval returns a short-lived authorization code bound to the selected organization to the loopback listener (denial returns `error=access_denied`). The CLI exchanges the code at `POST /api/auth/oauth2/token` using its verifier, then calls `POST /api/cli/token` for the organization-scoped API token saved in `~/.config/kiosk/config.json`.
 
 ## Token scopes and roles
 
 | Scope | Access |
 |---|---|
-| `identity:read` | Read `/api/v1/me` |
+| `identity:read` | Read `/api/v1/me` and list user organizations via `GET /api/v1/orgs` |
 | `pages:read` | Read and list pages and organization templates |
 | `pages:write` | Publish, update, rename, delete, and change visibility |
 | `pages:export` | Export Markdown, HTML, PDF, PNG, and JPEG |

@@ -2,7 +2,7 @@ import { api, ApiClientError, type MeResponse, type OrganizationSummary } from "
 import { el, icon, languageSelect, openModal, selectBox, toast } from "./dom.ts";
 import { getLocale, onLocaleChange, setLocale, t } from "./i18n.ts";
 import { matchRoute, navigate, onRouteChange } from "./router.ts";
-import { renderAuthView, renderInviteView, renderReportView, renderSetupView } from "./views/standalone.ts";
+import { renderAuthorizeView, renderAuthView, renderInviteView, renderReportView, renderSetupView } from "./views/standalone.ts";
 import { renderMembersView, renderPageHistoryView, renderPagesView } from "./views/pages.ts";
 import { renderAdminView, renderSettingsView } from "./views/settings_admin.ts";
 
@@ -64,6 +64,15 @@ async function renderApp(): Promise<void> {
 
   if (route.name === "sign-in") {
     if (state === "ok") {
+      const cb = route.query.get("callback");
+      if (cb && cb.startsWith("/")) {
+        if (cb.startsWith("/api/") || cb.startsWith("/serve-auth") || cb.startsWith("/v/")) {
+          window.location.assign(cb);
+        } else {
+          navigate(cb, true);
+        }
+        return;
+      }
       navigate("/pages", true);
       return;
     }
@@ -76,6 +85,15 @@ async function renderApp(): Promise<void> {
   if (state === "unauth" || !cachedMe) {
     const cb = `${window.location.pathname}${window.location.search}`;
     navigate(`/sign-in?callback=${encodeURIComponent(cb)}`, true);
+    return;
+  }
+
+  if (route.name === "authorize") {
+    renderAuthorizeView(appRoot, route.query, cachedMe, cachedOrgs, async () => {
+      await api.signOut();
+      cachedMe = null;
+      cachedOrgs = [];
+    });
     return;
   }
 

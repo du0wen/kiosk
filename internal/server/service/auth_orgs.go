@@ -290,7 +290,7 @@ func (s *Service) ResolveCaller(ctx context.Context, bearerToken, rawSessionToke
 	return nil, Unauthorized("Missing authentication credentials")
 }
 
-func (s *Service) MintCLIAuthCode(ctx context.Context, userID pgtype.UUID, clientID, redirectURI, challenge, method string, scopes []string) (string, *Error) {
+func (s *Service) MintCLIAuthCode(ctx context.Context, caller *auth.Caller, organizationID, clientID, redirectURI, challenge, method string, scopes []string) (string, *Error) {
 	_, q, _, errDB := s.dbState()
 	if errDB != nil {
 		return "", errDB
@@ -301,15 +301,21 @@ func (s *Service) MintCLIAuthCode(ctx context.Context, userID pgtype.UUID, clien
 	if method != "S256" || challenge == "" {
 		return "", BadRequest("PKCE code_challenge with S256 is required")
 	}
+	oid, _, rErr := s.requireOrgRole(ctx, caller, organizationID)
+	if rErr != nil {
+		return "", rErr
+	}
+	uid, _ := db.ParseUUID(caller.UserID)
 	tok := auth.GenerateRandomOpaqueToken("kcode_")
-	if scopes == nil {
+	if len(scopes) == 0 {
 		scopes = []string{"openid"}
 	}
 	_, err := q.CreateOIDCAuthCode(ctx, sqlc.CreateOIDCAuthCodeParams{
 		ID:                  db.NewPGUUIDv7(),
 		CodeHash:            tok.Hash,
 		ClientID:            clientID,
-		UserID:              userID,
+		UserID:              uid,
+		OrganizationID:      oid,
 		RedirectUri:         redirectURI,
 		CodeChallenge:       challenge,
 		CodeChallengeMethod: "S256",
@@ -337,12 +343,13 @@ func (s *Service) ExchangeCLIOIDCToken(ctx context.Context, code, clientID, redi
 	tok := auth.GenerateRandomOpaqueToken("koidc_")
 	const ttlSec = 300
 	_, err = q.CreateOIDCAccessToken(ctx, sqlc.CreateOIDCAccessTokenParams{
-		ID:        db.NewPGUUIDv7(),
-		TokenHash: tok.Hash,
-		ClientID:  clientID,
-		UserID:    row.UserID,
-		Scopes:    row.Scopes,
-		ExpiresAt: time.Now().Add(ttlSec * time.Second),
+		ID:             db.NewPGUUIDv7(),
+		TokenHash:      tok.Hash,
+		ClientID:       clientID,
+		UserID:         row.UserID,
+		OrganizationID: row.OrganizationID,
+		Scopes:         row.Scopes,
+		ExpiresAt:      time.Now().Add(ttlSec * time.Second),
 	})
 	if err != nil {
 		return "", 0, Internal("failed to mint OIDC access token")
@@ -359,14 +366,25 @@ func (s *Service) ExchangeCLIToken(ctx context.Context, oidcAccessToken string) 
 	if err != nil {
 		return "", Unauthorized("Invalid or expired OIDC token")
 	}
-	orgs, err := q.ListUserOrganizations(ctx, row.UserID)
-	if err != nil || len(orgs) == 0 {
-		return "", &Error{Status: 400, Code: "no_org", Message: "No organization for this user"}
+	var orgID pgtype.UUID
+	if row.OrganizationID.Valid {
+		if _, mErr := q.GetOrgMemberByUser(ctx, sqlc.GetOrgMemberByUserParams{
+			OrganizationID: row.OrganizationID,
+			UserID:         row.UserID,
+		}); mErr != nil {
+			return "", Forbidden("Not a member of authorized organization")
+		}
+		orgID = row.OrganizationID
+	} else {
+		orgs, err := q.ListUserOrganizations(ctx, row.UserID)
+		if err != nil || len(orgs) == 0 {
+			return "", &Error{Status: 400, Code: "no_org", Message: "No organization for this user"}
+		}
+		orgID = orgs[0].ID
 	}
-	orgID := orgs[0].ID
 	gen := auth.GenerateAPIToken()
 	exp := time.Now().Add(90 * 24 * time.Hour)
-	_, err = q.CreateAPIToken(ctx, sqlc.CreateAPITokenParams{
+	created, err := q.CreateAPIToken(ctx, sqlc.CreateAPITokenParams{
 		ID:               db.NewPGUUIDv7(),
 		OrganizationID:   orgID,
 		CreatedBy:        row.UserID,
@@ -378,6 +396,9 @@ func (s *Service) ExchangeCLIToken(ctx context.Context, oidcAccessToken string) 
 	})
 	if err != nil {
 		return "", Internal("failed to create CLI token")
+	}
+	if u, uErr := q.GetUserByID(ctx, row.UserID); uErr == nil {
+		s.RecordAudit(ctx, orgID, row.UserID, u.Email, "token.create", "token", db.UUIDString(created.ID), "CLI")
 	}
 	return gen.Plaintext, nil
 }

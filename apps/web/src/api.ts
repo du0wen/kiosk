@@ -280,6 +280,16 @@ export function createApiClient(baseUrl = "", fetchImpl: typeof fetch = fetch) {
     signUp: (name: string, email: string, password: string) =>
       req<{ user: UserSummary; activeOrganizationId: string }>("POST", "/api/auth/sign-up", { name, email, password }),
     signOut: () => req<void>("POST", "/api/auth/sign-out"),
+    authorizeOidcClient: (payload: {
+      clientId: string;
+      redirectUri: string;
+      state: string;
+      codeChallenge: string;
+      codeChallengeMethod: string;
+      scope: string;
+      organizationId?: string;
+      decision: "approve" | "deny";
+    }) => req<{ redirectUrl: string }>("POST", "/api/auth/oauth2/authorize", payload),
     getMe: () => req<MeResponse>("GET", "/api/v1/me"),
 
     listOrgs: () => req<{ organizations: OrganizationSummary[] }>("GET", "/api/v1/orgs"),

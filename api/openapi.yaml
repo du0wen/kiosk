@@ -227,13 +227,38 @@ paths:
             enum: [S256]
       responses:
         "302":
-          description: Redirect to sign-in or CLI loopback redirect_uri with code
+          description: Redirect to sign-in or /authorize consent page
           headers:
             Location:
               schema:
                 type: string
         "400":
           $ref: "#/components/responses/BadRequest"
+    post:
+      tags: [auth]
+      operationId: decideOidcAuthorization
+      summary: Approve or deny a CLI OIDC authorization request for a selected organization
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OidcAuthorizeDecisionRequest"
+      responses:
+        "200":
+          description: Loopback redirect URL carrying authorization code or access_denied error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OidcAuthorizeDecisionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
 
   /api/auth/oauth2/token:
     post:
@@ -308,6 +333,7 @@ paths:
       operationId: listOrgs
       summary: List organizations the current user belongs to
       security:
+        - BearerAuth: []
         - SessionCookie: []
       responses:
         "200":
@@ -318,6 +344,8 @@ paths:
                 $ref: "#/components/schemas/OrgListResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
     post:
       tags: [orgs]
       operationId: createOrg
@@ -2274,6 +2302,40 @@ components:
           type: string
           format: uuid
           nullable: true
+
+    OidcAuthorizeDecisionRequest:
+      type: object
+      required: [clientId, redirectUri, decision]
+      properties:
+        clientId:
+          type: string
+          example: kiosk-cli
+        redirectUri:
+          type: string
+          format: uri
+        state:
+          type: string
+        codeChallenge:
+          type: string
+        codeChallengeMethod:
+          type: string
+          enum: [S256]
+        scope:
+          type: string
+        organizationId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum: [approve, deny]
+
+    OidcAuthorizeDecisionResponse:
+      type: object
+      required: [redirectUrl]
+      properties:
+        redirectUrl:
+          type: string
+          format: uri
 
     OidcTokenExchangeRequest:
       type: object

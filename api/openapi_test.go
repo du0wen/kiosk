@@ -143,4 +143,22 @@ func TestOpenAPIContract(t *testing.T) {
 			}
 		}
 	}
+
+	// Verify GET /api/v1/orgs accepts both BearerAuth (for CLI/SDK) and SessionCookie.
+	listOrgsOp := doc.Paths.Find("/api/v1/orgs").Get
+	if listOrgsOp == nil || listOrgsOp.Security == nil {
+		t.Fatal("GET /api/v1/orgs missing security requirements")
+	}
+	var hasBearer, hasSession bool
+	for _, req := range *listOrgsOp.Security {
+		if _, ok := req["BearerAuth"]; ok {
+			hasBearer = true
+		}
+		if _, ok := req["SessionCookie"]; ok {
+			hasSession = true
+		}
+	}
+	if !hasBearer || !hasSession {
+		t.Errorf("GET /api/v1/orgs security must include both BearerAuth and SessionCookie (bearer=%v, session=%v)", hasBearer, hasSession)
+	}
 }

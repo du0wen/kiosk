@@ -42,8 +42,8 @@ WHERE id = $1;
 DELETE FROM sessions WHERE token_hash = $1;
 
 -- name: CreateOIDCAuthCode :one
-INSERT INTO oidc_auth_codes (id, code_hash, client_id, user_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO oidc_auth_codes (id, code_hash, client_id, user_id, organization_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING *;
 
 -- name: ConsumeOIDCAuthCode :one
@@ -53,8 +53,8 @@ WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()
 RETURNING *;
 
 -- name: CreateOIDCAccessToken :one
-INSERT INTO oidc_access_tokens (id, token_hash, client_id, user_id, scopes, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO oidc_access_tokens (id, token_hash, client_id, user_id, organization_id, scopes, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 
 -- name: ConsumeOIDCAccessToken :one

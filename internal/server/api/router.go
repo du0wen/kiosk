@@ -37,6 +37,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/auth/oauth/{provider}/start", h.handleOAuthStart)
 	mux.HandleFunc("GET /api/auth/oauth/{provider}/callback", h.handleOAuthCallback)
 	mux.HandleFunc("GET /api/auth/oauth2/authorize", h.handleOIDCAuthorize)
+	mux.HandleFunc("POST /api/auth/oauth2/authorize", h.handleOIDCAuthorizeDecision)
 	mux.HandleFunc("POST /api/auth/oauth2/token", h.handleOIDCToken)
 	mux.HandleFunc("POST /api/cli/token", h.handleCLIToken)
 	mux.HandleFunc("GET /api/v1/me", h.handleGetMe)
@@ -263,30 +264,93 @@ func (h *Handler) handleOIDCAuthorize(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, service.BadRequest("response_type must be 'code'"))
 		return
 	}
+	if strings.TrimSpace(q.Get("client_id")) == "" {
+		writeServiceError(w, service.BadRequest("client_id is required"))
+		return
+	}
 	redirectURI := q.Get("redirect_uri")
 	if !auth.IsLoopbackRedirectURI(redirectURI) {
 		writeServiceError(w, service.BadRequest("redirect_uri must be a loopback http URL"))
 		return
 	}
-	caller, cErr := h.svc.ResolveSessionCaller(r.Context(), auth.ReadSessionToken(r))
-	if cErr != nil {
+	if q.Get("code_challenge_method") != "S256" || strings.TrimSpace(q.Get("code_challenge")) == "" {
+		writeServiceError(w, service.BadRequest("PKCE code_challenge with S256 is required"))
+		return
+	}
+	appOrigin := strings.TrimRight(h.svc.Config().AppOrigin, "/")
+	if _, cErr := h.svc.ResolveSessionCaller(r.Context(), auth.ReadSessionToken(r)); cErr != nil {
 		cb := r.URL.RequestURI()
-		http.Redirect(w, r, strings.TrimRight(h.svc.Config().AppOrigin, "/")+"/sign-in?callback="+url.QueryEscape(cb), http.StatusFound)
+		http.Redirect(w, r, appOrigin+"/sign-in?callback="+url.QueryEscape(cb), http.StatusFound)
 		return
 	}
-	uid, _ := db.ParseUUID(caller.UserID)
-	scopes := strings.Fields(q.Get("scope"))
-	code, mErr := h.svc.MintCLIAuthCode(r.Context(), uid, q.Get("client_id"), redirectURI, q.Get("code_challenge"), q.Get("code_challenge_method"), scopes)
-	if mErr != nil {
-		writeServiceError(w, mErr)
+	consentURL := appOrigin + "/authorize"
+	if r.URL.RawQuery != "" {
+		consentURL += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, consentURL, http.StatusFound)
+}
+
+func (h *Handler) handleOIDCAuthorizeDecision(w http.ResponseWriter, r *http.Request) {
+	caller, ok := h.requireSession(w, r)
+	if !ok {
 		return
 	}
-	target, _ := url.Parse(redirectURI)
+	var body struct {
+		ClientID            string `json:"clientId"`
+		RedirectURI         string `json:"redirectUri"`
+		State               string `json:"state"`
+		CodeChallenge       string `json:"codeChallenge"`
+		CodeChallengeMethod string `json:"codeChallengeMethod"`
+		Scope               string `json:"scope"`
+		OrganizationID      string `json:"organizationId"`
+		Decision            string `json:"decision"`
+	}
+	if err := decodeJSON(r, &body); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	if strings.TrimSpace(body.ClientID) == "" || !auth.IsLoopbackRedirectURI(body.RedirectURI) {
+		writeServiceError(w, service.BadRequest("clientId and loopback redirectUri are required"))
+		return
+	}
+	target, err := url.Parse(body.RedirectURI)
+	if err != nil {
+		writeServiceError(w, service.BadRequest("invalid redirectUri"))
+		return
+	}
 	tq := target.Query()
-	tq.Set("code", code)
-	tq.Set("state", q.Get("state"))
-	target.RawQuery = tq.Encode()
-	http.Redirect(w, r, target.String(), http.StatusFound)
+	switch body.Decision {
+	case "deny":
+		tq.Set("error", "access_denied")
+		if body.State != "" {
+			tq.Set("state", body.State)
+		}
+		target.RawQuery = tq.Encode()
+		writeJSON(w, http.StatusOK, map[string]any{"redirectUrl": target.String()})
+	case "approve":
+		code, mErr := h.svc.MintCLIAuthCode(
+			r.Context(),
+			caller,
+			body.OrganizationID,
+			body.ClientID,
+			body.RedirectURI,
+			body.CodeChallenge,
+			body.CodeChallengeMethod,
+			strings.Fields(body.Scope),
+		)
+		if mErr != nil {
+			writeServiceError(w, mErr)
+			return
+		}
+		tq.Set("code", code)
+		if body.State != "" {
+			tq.Set("state", body.State)
+		}
+		target.RawQuery = tq.Encode()
+		writeJSON(w, http.StatusOK, map[string]any{"redirectUrl": target.String()})
+	default:
+		writeServiceError(w, service.BadRequest("decision must be 'approve' or 'deny'"))
+	}
 }
 
 func (h *Handler) handleOIDCToken(w http.ResponseWriter, r *http.Request) {
@@ -362,7 +426,7 @@ func (h *Handler) handleGetMe(w http.ResponseWriter, r *http.Request) {
 // Orgs
 
 func (h *Handler) handleListOrgs(w http.ResponseWriter, r *http.Request) {
-	caller, ok := h.requireSession(w, r)
+	caller, ok := h.requireCaller(w, r, "identity:read")
 	if !ok {
 		return
 	}

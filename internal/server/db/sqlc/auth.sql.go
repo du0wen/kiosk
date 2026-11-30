@@ -16,7 +16,7 @@ const consumeOIDCAccessToken = `-- name: ConsumeOIDCAccessToken :one
 UPDATE oidc_access_tokens
 SET used_at = now()
 WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
-RETURNING id, token_hash, client_id, user_id, scopes, expires_at, used_at, created_at
+RETURNING id, token_hash, client_id, user_id, scopes, expires_at, used_at, created_at, organization_id
 `
 
 func (q *Queries) ConsumeOIDCAccessToken(ctx context.Context, tokenHash string) (OidcAccessToken, error) {
@@ -31,6 +31,7 @@ func (q *Queries) ConsumeOIDCAccessToken(ctx context.Context, tokenHash string) 
 		&i.ExpiresAt,
 		&i.UsedAt,
 		&i.CreatedAt,
+		&i.OrganizationID,
 	)
 	return i, err
 }
@@ -39,7 +40,7 @@ const consumeOIDCAuthCode = `-- name: ConsumeOIDCAuthCode :one
 UPDATE oidc_auth_codes
 SET used_at = now()
 WHERE code_hash = $1 AND used_at IS NULL AND expires_at > now()
-RETURNING id, code_hash, client_id, user_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at, used_at, created_at
+RETURNING id, code_hash, client_id, user_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at, used_at, created_at, organization_id
 `
 
 func (q *Queries) ConsumeOIDCAuthCode(ctx context.Context, codeHash string) (OidcAuthCode, error) {
@@ -57,23 +58,25 @@ func (q *Queries) ConsumeOIDCAuthCode(ctx context.Context, codeHash string) (Oid
 		&i.ExpiresAt,
 		&i.UsedAt,
 		&i.CreatedAt,
+		&i.OrganizationID,
 	)
 	return i, err
 }
 
 const createOIDCAccessToken = `-- name: CreateOIDCAccessToken :one
-INSERT INTO oidc_access_tokens (id, token_hash, client_id, user_id, scopes, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, token_hash, client_id, user_id, scopes, expires_at, used_at, created_at
+INSERT INTO oidc_access_tokens (id, token_hash, client_id, user_id, organization_id, scopes, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+RETURNING id, token_hash, client_id, user_id, scopes, expires_at, used_at, created_at, organization_id
 `
 
 type CreateOIDCAccessTokenParams struct {
-	ID        pgtype.UUID `json:"id"`
-	TokenHash string      `json:"token_hash"`
-	ClientID  string      `json:"client_id"`
-	UserID    pgtype.UUID `json:"user_id"`
-	Scopes    []string    `json:"scopes"`
-	ExpiresAt time.Time   `json:"expires_at"`
+	ID             pgtype.UUID `json:"id"`
+	TokenHash      string      `json:"token_hash"`
+	ClientID       string      `json:"client_id"`
+	UserID         pgtype.UUID `json:"user_id"`
+	OrganizationID pgtype.UUID `json:"organization_id"`
+	Scopes         []string    `json:"scopes"`
+	ExpiresAt      time.Time   `json:"expires_at"`
 }
 
 func (q *Queries) CreateOIDCAccessToken(ctx context.Context, arg CreateOIDCAccessTokenParams) (OidcAccessToken, error) {
@@ -82,6 +85,7 @@ func (q *Queries) CreateOIDCAccessToken(ctx context.Context, arg CreateOIDCAcces
 		arg.TokenHash,
 		arg.ClientID,
 		arg.UserID,
+		arg.OrganizationID,
 		arg.Scopes,
 		arg.ExpiresAt,
 	)
@@ -95,14 +99,15 @@ func (q *Queries) CreateOIDCAccessToken(ctx context.Context, arg CreateOIDCAcces
 		&i.ExpiresAt,
 		&i.UsedAt,
 		&i.CreatedAt,
+		&i.OrganizationID,
 	)
 	return i, err
 }
 
 const createOIDCAuthCode = `-- name: CreateOIDCAuthCode :one
-INSERT INTO oidc_auth_codes (id, code_hash, client_id, user_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, code_hash, client_id, user_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at, used_at, created_at
+INSERT INTO oidc_auth_codes (id, code_hash, client_id, user_id, organization_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+RETURNING id, code_hash, client_id, user_id, redirect_uri, code_challenge, code_challenge_method, scopes, expires_at, used_at, created_at, organization_id
 `
 
 type CreateOIDCAuthCodeParams struct {
@@ -110,6 +115,7 @@ type CreateOIDCAuthCodeParams struct {
 	CodeHash            string      `json:"code_hash"`
 	ClientID            string      `json:"client_id"`
 	UserID              pgtype.UUID `json:"user_id"`
+	OrganizationID      pgtype.UUID `json:"organization_id"`
 	RedirectUri         string      `json:"redirect_uri"`
 	CodeChallenge       string      `json:"code_challenge"`
 	CodeChallengeMethod string      `json:"code_challenge_method"`
@@ -123,6 +129,7 @@ func (q *Queries) CreateOIDCAuthCode(ctx context.Context, arg CreateOIDCAuthCode
 		arg.CodeHash,
 		arg.ClientID,
 		arg.UserID,
+		arg.OrganizationID,
 		arg.RedirectUri,
 		arg.CodeChallenge,
 		arg.CodeChallengeMethod,
@@ -142,6 +149,7 @@ func (q *Queries) CreateOIDCAuthCode(ctx context.Context, arg CreateOIDCAuthCode
 		&i.ExpiresAt,
 		&i.UsedAt,
 		&i.CreatedAt,
+		&i.OrganizationID,
 	)
 	return i, err
 }

@@ -30,6 +30,10 @@ describe("router helpers", () => {
     const m6 = matchRoute("/admin");
     assert.equal(m6.name, "admin");
     assert.equal(m6.params.section, "overview");
+
+    const m7 = matchRoute("/authorize", "?client_id=kiosk-cli&state=abc");
+    assert.equal(m7.name, "authorize");
+    assert.equal(m7.query.get("client_id"), "kiosk-cli");
   });
 
   it("builds clean query strings omitting empty/default values", () => {
@@ -81,6 +85,10 @@ describe("bilingual i18n & design spec compliance", () => {
     assert.equal(translate("zh", "admin.migKindOrphanScan"), "孤立对象扫描");
     assert.equal(translate("zh", "settings.dangerSection"), "工作区危险操作");
     assert.equal(translate("en", "settings.dangerSection"), "Danger zone");
+    assert.equal(translate("zh", "authorize.title"), "授权 Kiosk CLI 访问");
+    assert.equal(translate("en", "authorize.title"), "Authorize Kiosk CLI");
+    assert.equal(translate("zh", "authorize.approveBtn"), "授权访问");
+    assert.equal(translate("en", "authorize.approveBtn"), "Authorize Kiosk CLI");
   });
 
   it("formats dates according to active app locale rather than OS default", () => {

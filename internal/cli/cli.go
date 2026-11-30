@@ -189,6 +189,23 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 		},
 	})
 
+	// orgs
+	rootCmd.AddCommand(&cobra.Command{
+		Use:   "orgs",
+		Short: "List organizations you belong to",
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			sdk, _, err := requireClient()
+			if err != nil {
+				return err
+			}
+			orgs, err := sdk.ListOrgs(cmd.Context())
+			if err != nil {
+				return err
+			}
+			return writePrettyJSON(stdout, map[string]any{"organizations": orgs})
+		},
+	})
+
 	// publish
 	var pubID, pubTitle string
 	var pubForceNew, pubPublic, pubJSON bool

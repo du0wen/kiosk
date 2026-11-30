@@ -37,14 +37,15 @@ type ApiToken struct {
 }
 
 type OidcAccessToken struct {
-	ID        pgtype.UUID `json:"id"`
-	TokenHash string      `json:"token_hash"`
-	ClientID  string      `json:"client_id"`
-	UserID    pgtype.UUID `json:"user_id"`
-	Scopes    []string    `json:"scopes"`
-	ExpiresAt time.Time   `json:"expires_at"`
-	UsedAt    *time.Time  `json:"used_at"`
-	CreatedAt time.Time   `json:"created_at"`
+	ID             pgtype.UUID `json:"id"`
+	TokenHash      string      `json:"token_hash"`
+	ClientID       string      `json:"client_id"`
+	UserID         pgtype.UUID `json:"user_id"`
+	Scopes         []string    `json:"scopes"`
+	ExpiresAt      time.Time   `json:"expires_at"`
+	UsedAt         *time.Time  `json:"used_at"`
+	CreatedAt      time.Time   `json:"created_at"`
+	OrganizationID pgtype.UUID `json:"organization_id"`
 }
 
 type OidcAuthCode struct {
@@ -59,6 +60,7 @@ type OidcAuthCode struct {
 	ExpiresAt           time.Time   `json:"expires_at"`
 	UsedAt              *time.Time  `json:"used_at"`
 	CreatedAt           time.Time   `json:"created_at"`
+	OrganizationID      pgtype.UUID `json:"organization_id"`
 }
 
 type OrgAuditLog struct {

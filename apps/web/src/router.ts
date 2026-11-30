@@ -6,6 +6,7 @@ export type RouteName =
   | "admin"
   | "setup"
   | "sign-in"
+  | "authorize"
   | "invite"
   | "report";
 
@@ -21,6 +22,7 @@ export function matchRoute(pathname: string, search = ""): RouteMatch {
 
   if (clean === "/setup") return { name: "setup", params: {}, query };
   if (clean === "/sign-in") return { name: "sign-in", params: {}, query };
+  if (clean === "/authorize") return { name: "authorize", params: {}, query };
   if (clean === "/report") return { name: "report", params: {}, query };
   if (clean === "/members") return { name: "members", params: {}, query };
 

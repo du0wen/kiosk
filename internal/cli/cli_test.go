@@ -2,9 +2,11 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,6 +139,8 @@ func TestCLICommandsEndToEndMock(t *testing.T) {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/me":
 			_, _ = w.Write([]byte(`{"user":{"id":"01936c00-0000-7000-8000-000000000001","name":"Alice","email":"alice@acme.com"},"organization":{"id":"01936c00-0000-7000-8000-000000000002","name":"Acme","slug":"acme"},"role":"owner"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/orgs":
+			_, _ = w.Write([]byte(`{"organizations":[{"id":"01936c00-0000-7000-8000-000000000002","name":"Acme","slug":"acme","logoUrl":null,"role":"owner","isActive":true,"createdAt":"2026-11-29T00:00:00Z"},{"id":"01936c00-0000-7000-8000-000000000003","name":"Beta","slug":"beta","logoUrl":null,"role":"member","isActive":false,"createdAt":"2026-11-30T00:00:00Z"}]}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/pages":
 			createdCalls++
 			w.WriteHeader(http.StatusCreated)
@@ -177,6 +181,25 @@ func TestCLICommandsEndToEndMock(t *testing.T) {
 
 	if code, _, errS := execCLI("login", "--token", "kiosk_api_test123", "--host", srv.URL); code != 0 {
 		t.Fatalf("login failed (%d): %s", code, errS)
+	}
+
+	// orgs lists all organizations the user belongs to
+	code, orgsOut, orgsErr := execCLI("orgs")
+	if code != 0 {
+		t.Fatalf("orgs failed (%d): %s", code, orgsErr)
+	}
+	var orgsObj struct {
+		Organizations []struct {
+			Slug     string `json:"slug"`
+			Role     string `json:"role"`
+			IsActive bool   `json:"isActive"`
+		} `json:"organizations"`
+	}
+	if err := json.Unmarshal([]byte(orgsOut), &orgsObj); err != nil {
+		t.Fatalf("orgs output is not valid JSON: %v (out=%q)", err, orgsOut)
+	}
+	if len(orgsObj.Organizations) != 2 || orgsObj.Organizations[0].Slug != "acme" || !orgsObj.Organizations[0].IsActive || orgsObj.Organizations[1].Slug != "beta" || orgsObj.Organizations[1].IsActive {
+		t.Fatalf("unexpected orgs output: %+v", orgsObj.Organizations)
 	}
 
 	// 1st publish creates page & writes .kiosk/pages.json
@@ -224,5 +247,37 @@ func TestCLICommandsEndToEndMock(t *testing.T) {
 	}
 	if code, _, _ := execCLI("logout"); code != 0 {
 		t.Fatal("logout failed")
+	}
+}
+
+func TestBrowserLoginAccessDenied(t *testing.T) {
+	var out bytes.Buffer
+	opener := func(authURL string) error {
+		go func() {
+			parsed, err := url.Parse(authURL)
+			if err != nil {
+				return
+			}
+			redirectURI := parsed.Query().Get("redirect_uri")
+			state := parsed.Query().Get("state")
+			cb, err := url.Parse(redirectURI)
+			if err != nil {
+				return
+			}
+			q := cb.Query()
+			q.Set("error", "access_denied")
+			q.Set("state", state)
+			cb.RawQuery = q.Encode()
+			resp, err := http.Get(cb.String())
+			if err == nil {
+				resp.Body.Close()
+			}
+		}()
+		return nil
+	}
+
+	_, err := BrowserLogin(context.Background(), "http://127.0.0.1:58671/api/v1", opener, &out)
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "cancelled") && !strings.Contains(strings.ToLower(err.Error()), "denied") {
+		t.Fatalf("expected cancellation/denied error, got %v", err)
 	}
 }

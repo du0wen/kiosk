@@ -95,6 +95,12 @@ func BrowserLogin(ctx context.Context, apiBase string, opener func(string) error
 				errCh <- errors.New("login callback state mismatch")
 				return
 			}
+			if oauthErr := r.URL.Query().Get("error"); oauthErr != "" {
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				_, _ = w.Write([]byte("<!doctype html><html><body style=\"background:#faf9f5;color:#141413;font-family:'Plus Jakarta Sans',system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0\"><div style=\"background:#fff;border:1px solid #ded9ce;border-radius:12px;padding:32px;max-width:400px\"><h2 style=\"font-family:'Newsreader','Iowan Old Style',Georgia,serif;font-weight:500;margin:0 0 8px\">Authorization cancelled</h2><p style=\"color:#5e5d59;font-size:14px;margin:0\">No token was issued. You may close this tab and return to your terminal.</p></div></body></html>"))
+				errCh <- fmt.Errorf("authorization cancelled (%s)", oauthErr)
+				return
+			}
 			code := r.URL.Query().Get("code")
 			if code == "" {
 				http.Error(w, "Missing authorization code", http.StatusBadRequest)

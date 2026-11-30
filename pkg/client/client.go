@@ -185,6 +185,14 @@ func (c *Client) Me(ctx context.Context) (*MeResponse, error) {
 	return &out, err
 }
 
+func (c *Client) ListOrgs(ctx context.Context) ([]OrganizationSummary, error) {
+	var out struct {
+		Organizations []OrganizationSummary `json:"organizations"`
+	}
+	err := c.doJSON(ctx, http.MethodGet, "/api/v1/orgs", nil, nil, &out)
+	return out.Organizations, err
+}
+
 func (c *Client) PublishPage(ctx context.Context, htmlContent string, opts PublishOptions) (*PageCreateResponse, error) {
 	var out PageCreateResponse
 	err := c.doJSON(ctx, http.MethodPost, "/api/v1/pages", htmlContent, map[string]string{

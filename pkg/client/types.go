@@ -31,6 +31,16 @@ type OrganizationRef struct {
 	Slug string `json:"slug"`
 }
 
+type OrganizationSummary struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Slug      string    `json:"slug"`
+	LogoURL   *string   `json:"logoUrl,omitempty"`
+	Role      string    `json:"role"`
+	IsActive  bool      `json:"isActive"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 type MeResponse struct {
 	User          *UserSummary     `json:"user"`
 	Organization  *OrganizationRef `json:"organization"`

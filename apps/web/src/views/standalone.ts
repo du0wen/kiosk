@@ -1,5 +1,5 @@
-import { api, ApiClientError } from "../api.ts";
-import { el, languageSelect, selectBox, toast } from "../dom.ts";
+import { api, ApiClientError, type MeResponse, type OrganizationSummary } from "../api.ts";
+import { el, icon, languageSelect, selectBox, toast, type IconName } from "../dom.ts";
 import { t } from "../i18n.ts";
 import { navigate } from "../router.ts";
 
@@ -461,5 +461,245 @@ export function renderReportView(container: HTMLElement, query: URLSearchParams)
       el("button", { type: "submit", className: "btn btn-primary" }, t("report.submitBtn")),
     ),
   );
+  container.replaceChildren(el("main", { className: "center-canvas" }, card));
+}
+
+function orgRoleLabel(role: string): string {
+  if (role === "owner") return t("members.roleOwner");
+  if (role === "admin") return t("members.roleAdmin");
+  return t("members.roleMember");
+}
+
+function formatClientDisplayName(clientId: string): string {
+  if (clientId === "kiosk-cli") return "Kiosk CLI";
+  return clientId;
+}
+
+export function renderAuthorizeView(
+  container: HTMLElement,
+  query: URLSearchParams,
+  me: MeResponse,
+  orgs: OrganizationSummary[],
+  onSwitchAccount: () => Promise<void>,
+): void {
+  const clientId = (query.get("client_id") || "").trim();
+  const redirectUri = (query.get("redirect_uri") || "").trim();
+  const state = query.get("state") || "";
+  const codeChallenge = (query.get("code_challenge") || "").trim();
+  const codeChallengeMethod = (query.get("code_challenge_method") || "").trim();
+  const scope = (query.get("scope") || "openid").trim();
+
+  const isValidRequest =
+    clientId !== "" &&
+    redirectUri !== "" &&
+    codeChallenge !== "" &&
+    codeChallengeMethod === "S256";
+
+  if (!isValidRequest) {
+    const invalidCard = el(
+      "section",
+      { className: "standalone-card standalone-card-consent" },
+      standaloneTopbar(),
+      el(
+        "div",
+        { className: "standalone-head" },
+        el("h1", null, t("authorize.invalidTitle")),
+        el("p", null, t("authorize.invalidDesc")),
+      ),
+      el("a", { className: "btn", href: "/pages" }, t("common.back")),
+    );
+    container.replaceChildren(el("main", { className: "center-canvas" }, invalidCard));
+    return;
+  }
+
+  const clientName = formatClientDisplayName(clientId);
+  const defaultOrgId = orgs.find((o) => o.isActive)?.id ?? me.organization?.id ?? orgs[0]?.id ?? "";
+  let selectedOrgId = defaultOrgId;
+  let busy = false;
+
+  const orgSelect = selectBox(
+    orgs.map((o) => ({
+      value: o.id,
+      label: `${o.name} · ${orgRoleLabel(o.role)}`,
+    })),
+    defaultOrgId,
+    {
+      ariaLabel: t("authorize.workspaceLabel"),
+      onChange: (next) => {
+        selectedOrgId = next;
+      },
+    },
+  );
+
+  const permissions: Array<{ iconName: IconName; title: string; desc: string; scope: string }> = [
+    {
+      iconName: "user",
+      title: t("authorize.scopeIdentityTitle"),
+      desc: t("authorize.scopeIdentityDesc"),
+      scope: "identity:read",
+    },
+    {
+      iconName: "pages",
+      title: t("authorize.scopeReadTitle"),
+      desc: t("authorize.scopeReadDesc"),
+      scope: "pages:read",
+    },
+    {
+      iconName: "edit",
+      title: t("authorize.scopeWriteTitle"),
+      desc: t("authorize.scopeWriteDesc"),
+      scope: "pages:write",
+    },
+    {
+      iconName: "download",
+      title: t("authorize.scopeExportTitle"),
+      desc: t("authorize.scopeExportDesc"),
+      scope: "pages:export",
+    },
+  ];
+
+  const approveBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "btn btn-primary",
+      disabled: orgs.length === 0,
+      onClick: () => void submitDecision("approve"),
+    },
+    t("authorize.approveBtn"),
+  );
+
+  const denyBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "btn",
+      onClick: () => void submitDecision("deny"),
+    },
+    t("authorize.denyBtn"),
+  );
+
+  async function submitDecision(decision: "approve" | "deny"): Promise<void> {
+    if (busy) return;
+    if (decision === "approve" && !selectedOrgId) {
+      toast(t("authorize.noOrgs"), "error");
+      return;
+    }
+    busy = true;
+    approveBtn.disabled = true;
+    denyBtn.disabled = true;
+    if (decision === "approve") {
+      approveBtn.textContent = t("authorize.approvingBtn");
+    }
+    try {
+      const res = await api.authorizeOidcClient({
+        clientId,
+        redirectUri,
+        state,
+        codeChallenge,
+        codeChallengeMethod,
+        scope,
+        organizationId: decision === "approve" ? selectedOrgId : undefined,
+        decision,
+      });
+      window.location.assign(res.redirectUrl);
+    } catch (err) {
+      busy = false;
+      approveBtn.disabled = orgs.length === 0;
+      denyBtn.disabled = false;
+      approveBtn.textContent = t("authorize.approveBtn");
+      toast(err instanceof ApiClientError ? err.message : t("authorize.failed"), "error");
+    }
+  }
+
+  const card = el(
+    "section",
+    { className: "standalone-card standalone-card-consent" },
+    standaloneTopbar(),
+    el(
+      "div",
+      { className: "consent-hero" },
+      el(
+        "div",
+        { className: "consent-pair", ariaLabel: clientName },
+        el("span", { className: "consent-app-tile" }, icon("terminal")),
+        el("span", { className: "consent-connector" }),
+        el("span", { className: "consent-app-tile consent-app-tile-kiosk" }, el("span", { className: "brand-dot" })),
+      ),
+      el("h1", null, t("authorize.title")),
+      el("p", null, t("authorize.subtitle", { client: clientName })),
+    ),
+    el(
+      "div",
+      { className: "consent-account" },
+      el(
+        "div",
+        { className: "consent-account-info" },
+        el("span", { className: "consent-account-label" }, t("authorize.signedInAs")),
+        el(
+          "span",
+          { className: "consent-account-user" },
+          me.user?.name ? `${me.user.name} (${me.user.email})` : me.user?.email || "",
+        ),
+      ),
+      el(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-ghost btn-sm",
+          onClick: async () => {
+            await onSwitchAccount();
+            const cb = `${window.location.pathname}${window.location.search}`;
+            navigate(`/sign-in?callback=${encodeURIComponent(cb)}`, true);
+          },
+        },
+        t("authorize.switchAccount"),
+      ),
+    ),
+    el(
+      "div",
+      { className: "consent-section" },
+      el("label", { className: "consent-section-label" }, t("authorize.workspaceLabel")),
+      orgs.length > 0
+        ? orgSelect.root
+        : el("p", { className: "consent-empty-warn" }, t("authorize.noOrgs")),
+      el("p", { className: "consent-hint" }, t("authorize.workspaceHint")),
+    ),
+    el(
+      "div",
+      { className: "consent-perms-card" },
+      el("div", { className: "consent-perms-head" }, t("authorize.permissionsTitle", { client: clientName })),
+      el(
+        "ul",
+        { className: "consent-perm-list" },
+        ...permissions.map((perm) =>
+          el(
+            "li",
+            { className: "consent-perm-row" },
+            el("span", { className: "consent-perm-icon" }, icon(perm.iconName)),
+            el(
+              "div",
+              { className: "consent-perm-body" },
+              el(
+                "div",
+                { className: "consent-perm-top" },
+                el("span", { className: "consent-perm-title" }, perm.title),
+                el("code", { className: "consent-scope-code" }, perm.scope),
+              ),
+              el("p", { className: "consent-perm-desc" }, perm.desc),
+            ),
+          ),
+        ),
+      ),
+    ),
+    el(
+      "div",
+      { className: "consent-meta" },
+      el("div", { className: "consent-meta-row" }, icon("lock"), el("span", null, t("authorize.tokenNotice"))),
+      el("div", { className: "consent-meta-row" }, icon("external"), el("span", { className: "consent-meta-uri" }, t("authorize.redirectNotice", { uri: redirectUri }))),
+    ),
+    el("div", { className: "consent-actions" }, denyBtn, approveBtn),
+  );
+
   container.replaceChildren(el("main", { className: "center-canvas" }, card));
 }

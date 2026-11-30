@@ -91,7 +91,28 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 		t.Fatalf("unexpected Me profile: %+v", me)
 	}
 
-	// 2. Full CLI OIDC PKCE loopback dance -> /api/cli/token
+	// 2. Full CLI OIDC PKCE loopback dance with explicit consent & org selection -> /api/cli/token
+	// Create a second organization so we can verify CLI authorization binds to the explicitly selected org (not blindly orgs[0]).
+	var secondOrgResp struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	createOrgBody := bytes.NewBufferString(`{"name":"Design Studio","slug":"design-studio"}`)
+	createOrgReq, _ := http.NewRequestWithContext(ctx, http.MethodPost, appOrigin+"/api/v1/orgs", createOrgBody)
+	createOrgReq.Header.Set("Content-Type", "application/json")
+	createOrgHTTPResp, err := sessClient.HTTPClient.Do(createOrgReq)
+	if err != nil {
+		t.Fatalf("create second org failed: %v", err)
+	}
+	if createOrgHTTPResp.StatusCode != http.StatusCreated {
+		t.Fatalf("create second org status = %d, want 201", createOrgHTTPResp.StatusCode)
+	}
+	_ = json.NewDecoder(createOrgHTTPResp.Body).Decode(&secondOrgResp)
+	createOrgHTTPResp.Body.Close()
+	if secondOrgResp.ID == "" {
+		t.Fatal("expected second org ID")
+	}
+
 	verifier := "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk-pkce-e2e"
 	sum := sha256.Sum256([]byte(verifier))
 	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
@@ -113,10 +134,65 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 	if authzResp.StatusCode != http.StatusFound {
 		t.Fatalf("authorize status = %d, want 302", authzResp.StatusCode)
 	}
-	cbLoc, _ := url.Parse(authzResp.Header.Get("Location"))
+	consentLoc, _ := url.Parse(authzResp.Header.Get("Location"))
+	if consentLoc.Path != "/authorize" || consentLoc.Query().Get("client_id") != "kiosk-cli" || consentLoc.Query().Get("state") != "xyz123" {
+		t.Fatalf("expected GET /api/auth/oauth2/authorize to redirect to /authorize consent page, got %q", authzResp.Header.Get("Location"))
+	}
+
+	// 2a. User denies authorization -> returns loopback error=access_denied
+	denyPayload, _ := json.Marshal(map[string]string{
+		"clientId":            "kiosk-cli",
+		"redirectUri":         redirectURI,
+		"state":               "xyz123",
+		"codeChallenge":       challenge,
+		"codeChallengeMethod": "S256",
+		"scope":               "openid",
+		"decision":            "deny",
+	})
+	denyResp, err := sessClient.HTTPClient.Post(appOrigin+"/api/auth/oauth2/authorize", "application/json", bytes.NewReader(denyPayload))
+	if err != nil {
+		t.Fatalf("authorize deny POST failed: %v", err)
+	}
+	var denyResult struct {
+		RedirectURL string `json:"redirectUrl"`
+	}
+	_ = json.NewDecoder(denyResp.Body).Decode(&denyResult)
+	denyResp.Body.Close()
+	if denyResp.StatusCode != http.StatusOK {
+		t.Fatalf("authorize deny status = %d, want 200", denyResp.StatusCode)
+	}
+	denyLoc, _ := url.Parse(denyResult.RedirectURL)
+	if denyLoc.Query().Get("error") != "access_denied" || denyLoc.Query().Get("state") != "xyz123" {
+		t.Fatalf("unexpected deny redirectUrl %q", denyResult.RedirectURL)
+	}
+
+	// 2b. User approves authorization for the second organization
+	approvePayload, _ := json.Marshal(map[string]string{
+		"clientId":            "kiosk-cli",
+		"redirectUri":         redirectURI,
+		"state":               "xyz123",
+		"codeChallenge":       challenge,
+		"codeChallengeMethod": "S256",
+		"scope":               "openid",
+		"organizationId":      secondOrgResp.ID,
+		"decision":            "approve",
+	})
+	approveResp, err := sessClient.HTTPClient.Post(appOrigin+"/api/auth/oauth2/authorize", "application/json", bytes.NewReader(approvePayload))
+	if err != nil {
+		t.Fatalf("authorize approve POST failed: %v", err)
+	}
+	var approveResult struct {
+		RedirectURL string `json:"redirectUrl"`
+	}
+	_ = json.NewDecoder(approveResp.Body).Decode(&approveResult)
+	approveResp.Body.Close()
+	if approveResp.StatusCode != http.StatusOK {
+		t.Fatalf("authorize approve status = %d, want 200", approveResp.StatusCode)
+	}
+	cbLoc, _ := url.Parse(approveResult.RedirectURL)
 	authCode := cbLoc.Query().Get("code")
 	if authCode == "" || cbLoc.Query().Get("state") != "xyz123" {
-		t.Fatalf("unexpected callback redirect %q", authzResp.Header.Get("Location"))
+		t.Fatalf("unexpected callback redirect %q", approveResult.RedirectURL)
 	}
 
 	oidcToken, err := sessClient.ExchangeOIDCToken(ctx, authCode, "kiosk-cli", redirectURI, verifier)
@@ -128,8 +204,33 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 		t.Fatalf("MintCLIToken = %q, err = %v", cliAPIToken, err)
 	}
 
-	// 3. SDK operations using Bearer kiosk_api_ token
+	// Verify the minted CLI token is bound to the selected second organization
 	sdk := client.New(appOrigin + "/api/v1").WithToken(cliAPIToken)
+	cliMe, err := sdk.Me(ctx)
+	if err != nil {
+		t.Fatalf("CLI sdk.Me() failed: %v", err)
+	}
+	if cliMe.Organization == nil || cliMe.Organization.ID != secondOrgResp.ID {
+		t.Fatalf("CLI token bound to org %+v, want %s", cliMe.Organization, secondOrgResp.ID)
+	}
+	cliOrgs, err := sdk.ListOrgs(ctx)
+	if err != nil {
+		t.Fatalf("CLI sdk.ListOrgs() failed: %v", err)
+	}
+	if len(cliOrgs) < 2 {
+		t.Fatalf("CLI sdk.ListOrgs() len = %d, want >= 2", len(cliOrgs))
+	}
+	var activeMatch bool
+	for _, o := range cliOrgs {
+		if o.ID == secondOrgResp.ID && o.IsActive {
+			activeMatch = true
+		}
+	}
+	if !activeMatch {
+		t.Fatalf("CLI sdk.ListOrgs() did not mark %s as active: %+v", secondOrgResp.ID, cliOrgs)
+	}
+
+	// 3. SDK operations using Bearer kiosk_api_ token
 	created, err := sdk.PublishPage(ctx, "<!doctype html><html><body><h1>V1 Report</h1><p>Initial draft</p></body></html>", client.PublishOptions{
 		Title:      "V1 Report",
 		Visibility: "org",
