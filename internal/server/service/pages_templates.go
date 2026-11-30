@@ -1530,7 +1530,7 @@ func (s *Service) AdminCreateStorageMigration(ctx context.Context, actorUID pgty
 	finalStatus := "completed"
 	var lastErrCode pgtype.Text
 
-	if (kind == "backfill" || kind == "repoint") && srcID.Valid && dstID.Valid && srcID != dstID {
+	if (kind == "backfill" || kind == "repoint" || kind == "purge") && srcID.Valid && dstID.Valid && srcID != dstID {
 		srcProf, errSrc := q.GetStorageProfileByID(ctx, srcID)
 		dstProf, errDst := q.GetStorageProfileByID(ctx, dstID)
 		if errSrc != nil || errDst != nil {
@@ -1544,21 +1544,84 @@ func (s *Service) AdminCreateStorageMigration(ctx context.Context, actorUID pgty
 		items, _ := q.ListPageContentByProfile(ctx, srcID)
 		for _, item := range items {
 			processed++
+			if kind == "purge" {
+				refs, rErr := q.CountPageContentActiveReferences(ctx, item.ID)
+				if rErr != nil || refs > 0 {
+					continue
+				}
+				dstCopy, dErr := q.GetPageContentByOrgProfileHash(ctx, sqlc.GetPageContentByOrgProfileHashParams{
+					OrganizationID:   item.OrganizationID,
+					StorageProfileID: dstID,
+					ContentHash:      item.ContentHash,
+				})
+				if dErr != nil {
+					failed++
+					lastErrCode = pgText("missing_target_replica")
+					continue
+				}
+				if _, gErr := dstStore.Get(ctx, dstCopy.ObjectKey); gErr != nil {
+					failed++
+					lastErrCode = pgText("target_unverified")
+					continue
+				}
+				_ = srcStore.Delete(ctx, item.ObjectKey)
+				if delErr := q.DeletePageContentByID(ctx, item.ID); delErr != nil {
+					failed++
+					lastErrCode = pgText("db_delete_failed")
+					continue
+				}
+				migrated++
+				totalBytes += int64(item.SizeBytes)
+				continue
+			}
+
 			data, gErr := srcStore.Get(ctx, item.ObjectKey)
 			if gErr != nil {
+				// Allow repoint/backfill metadata reconciliation if object was already uploaded to target
+				data, gErr = dstStore.Get(ctx, item.ObjectKey)
+				if gErr != nil {
+					failed++
+					lastErrCode = pgText("read_failed")
+					continue
+				}
+			} else {
+				if pErr := dstStore.Put(ctx, item.ObjectKey, data); pErr != nil {
+					failed++
+					lastErrCode = pgText("write_failed")
+					continue
+				}
+			}
+
+			dstContent, uErr := q.UpsertPageContent(ctx, sqlc.UpsertPageContentParams{
+				ID:               db.NewPGUUIDv7(),
+				OrganizationID:   item.OrganizationID,
+				StorageProfileID: dstID,
+				ObjectKey:        item.ObjectKey,
+				ContentHash:      item.ContentHash,
+				SizeBytes:        item.SizeBytes,
+			})
+			if uErr != nil {
 				failed++
-				lastErrCode = pgText("read_failed")
+				lastErrCode = pgText("metadata_failed")
 				continue
 			}
-			if pErr := dstStore.Put(ctx, item.ObjectKey, data); pErr != nil {
-				failed++
-				lastErrCode = pgText("write_failed")
-				continue
-			}
+
 			if kind == "repoint" {
-				_ = q.RepointPageContentProfile(ctx, sqlc.RepointPageContentProfileParams{
-					ID:               item.ID,
-					StorageProfileID: dstID,
+				_ = q.RepointPagesCurrentContent(ctx, sqlc.RepointPagesCurrentContentParams{
+					CurrentContentID:   item.ID,
+					CurrentContentID_2: dstContent.ID,
+				})
+				_ = q.RepointPageVersionsContent(ctx, sqlc.RepointPageVersionsContentParams{
+					ContentID:   item.ID,
+					ContentID_2: dstContent.ID,
+				})
+				_ = q.RepointTemplatesCurrentContent(ctx, sqlc.RepointTemplatesCurrentContentParams{
+					CurrentContentID:   item.ID,
+					CurrentContentID_2: dstContent.ID,
+				})
+				_ = q.RepointTemplateVersionsContent(ctx, sqlc.RepointTemplateVersionsContentParams{
+					ContentID:   item.ID,
+					ContentID_2: dstContent.ID,
 				})
 			}
 			migrated++

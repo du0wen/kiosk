@@ -193,6 +193,7 @@ export function selectBox(
       type: "button",
       className: "select-trigger",
       disabled: opts?.disabled,
+      title: findLabel(current),
       role: "combobox",
       ariaLabel: opts?.ariaLabel,
       onClick: (e) => {
@@ -229,6 +230,7 @@ export function selectBox(
                 if (!opt.isAction) {
                   current = opt.value;
                   labelSpan.textContent = opt.label;
+                  trigger.title = opt.label;
                 }
                 activePopoverCleanup?.();
                 opts?.onChange?.(opt.value);
@@ -250,6 +252,12 @@ export function selectBox(
         wrap.classList.add("is-open");
         trigger.setAttribute("aria-expanded", "true");
         wrap.appendChild(pop);
+        if (!opts?.align) {
+          const boundRight = wrap.closest("dialog.modal")?.getBoundingClientRect().right ?? window.innerWidth;
+          if (pop.getBoundingClientRect().right > boundRight - 8) {
+            pop.classList.add("select-popover-right");
+          }
+        }
 
         const onKey = (ev: KeyboardEvent) => {
           if (ev.key === "Escape") {
@@ -293,7 +301,9 @@ export function selectBox(
     getValue: () => current,
     setValue: (val: string) => {
       current = val;
-      labelSpan.textContent = findLabel(val);
+      const nextLabel = findLabel(val);
+      labelSpan.textContent = nextLabel;
+      trigger.title = nextLabel;
     },
   };
 }

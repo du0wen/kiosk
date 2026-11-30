@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 - Added the GitHub mark and repository star count to the website’s repository links.
 
 ### Fixed
+- Recorded replicated `page_content` rows on the target profile during `backfill` migrations so `objectCount` / `storedBytes` reflect synced objects immediately, added automatic read fallback to enabled replicas when a source profile is disabled, updated `repoint` to switch page/version/template references without unique-constraint conflicts, and implemented verified `purge` cleanup.
+- Constrained `.field`, `.select-wrap`, and `.select-trigger` width (`minmax(0, 1fr)` + `min-width: 0`) with hover `title` tooltips and automatic right-edge popover alignment so long dropdown labels never overflow or overlap inside two-column `.form-grid-2` modals, and removed English parenthetical residue from Simplified Chinese storage migration labels.
 - Install the Codex skill in the project’s `.agents/skills/kiosk/` directory and preserve existing `AGENTS.md` files.
 - Kept Home and Docs navigation available on both website pages, including narrow screens and local previews.
 - Completed English and Simplified Chinese localization for the static website, including the page title, accessibility labels, preview text, and copy feedback.

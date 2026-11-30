@@ -213,19 +213,36 @@ func (s *Service) GetHTMLContent(ctx context.Context, contentID pgtype.UUID) (st
 	if err != nil {
 		return "", NotFound("Content not found")
 	}
-	prof, err := q.GetStorageProfileByID(ctx, pc.StorageProfileID)
-	if err != nil {
-		return "", Unavailable("storage_unavailable", "Storage profile missing")
+	if prof, pErr := q.GetStorageProfileByID(ctx, pc.StorageProfileID); pErr == nil && prof.Enabled {
+		if store, sErr := s.openStoreForProfile(prof); sErr == nil {
+			if raw, gErr := store.Get(ctx, pc.ObjectKey); gErr == nil {
+				return string(raw), nil
+			}
+		}
 	}
-	store, err := s.openStoreForProfile(prof)
-	if err != nil {
-		return "", Unavailable("storage_unavailable", "Storage credentials invalid")
+	replicas, rErr := q.ListEnabledPageContentReplicas(ctx, sqlc.ListEnabledPageContentReplicasParams{
+		OrganizationID: pc.OrganizationID,
+		ContentHash:    pc.ContentHash,
+	})
+	if rErr == nil {
+		for _, rep := range replicas {
+			if rep.ID == pc.ID {
+				continue
+			}
+			prof, pErr := q.GetStorageProfileByID(ctx, rep.StorageProfileID)
+			if pErr != nil || !prof.Enabled {
+				continue
+			}
+			store, sErr := s.openStoreForProfile(prof)
+			if sErr != nil {
+				continue
+			}
+			if raw, gErr := store.Get(ctx, rep.ObjectKey); gErr == nil {
+				return string(raw), nil
+			}
+		}
 	}
-	raw, err := store.Get(ctx, pc.ObjectKey)
-	if err != nil {
-		return "", Unavailable("storage_unavailable", "Content object unavailable")
-	}
-	return string(raw), nil
+	return "", Unavailable("storage_unavailable", "Content object unavailable")
 }
 
 func (s *Service) RecordAudit(ctx context.Context, orgID pgtype.UUID, actorID pgtype.UUID, actorEmail, action, targetType, targetID, summary string) {

@@ -18,8 +18,8 @@ Primary keys use application-generated UUIDv7 values. Timestamps use `timestampt
 | `org_invitations` | Admin and member invitations with a five-state lifecycle |
 | `api_tokens` | Unique token hash, fingerprint, scopes, and an active-token partial index |
 | `storage_profiles` | Filesystem, S3-compatible, and Vercel Blob backends with AES-GCM-encrypted credentials and one global default |
-| `page_content` | SHA-256 addressing, 1 byte to 2 MiB per object, deduplicated by organization, profile, and hash |
-| `storage_migrations` | Backfill, repoint, purge, orphan scan, and orphan deletion |
+| `page_content` | SHA-256 addressing, 1 byte to 2 MiB per object, deduplicated by organization, profile, and hash, with automatic read fallback across enabled replicas |
+| `storage_migrations` | Backfill (copies objects and registers target `page_content` replicas), repoint (switches page, version, and template references), purge (removes unreferenced source replicas once verified on target), orphan scan, and orphan deletion |
 | `storage_migration_failures` | Retry details keyed by migration, source type, and source ID |
 | `pages` | Unique public ID, organization or public visibility, soft deletion, blocking, and active-page indexes |
 | `page_versions` | Append-only snapshots referencing content and editor |

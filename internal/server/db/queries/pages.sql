@@ -62,8 +62,42 @@ WHERE storage_profile_id = $1;
 -- name: ListPageContentByProfile :many
 SELECT * FROM page_content WHERE storage_profile_id = $1 ORDER BY created_at ASC;
 
--- name: RepointPageContentProfile :exec
-UPDATE page_content SET storage_profile_id = $2 WHERE id = $1;
+-- name: GetPageContentByOrgProfileHash :one
+SELECT * FROM page_content
+WHERE organization_id = $1 AND storage_profile_id = $2 AND content_hash = $3 AND status = 'ready';
+
+-- name: ListEnabledPageContentReplicas :many
+SELECT pc.*
+FROM page_content pc
+JOIN storage_profiles sp ON sp.id = pc.storage_profile_id
+WHERE pc.organization_id = $1
+  AND pc.content_hash = $2
+  AND pc.status = 'ready'
+  AND sp.enabled = true
+ORDER BY sp.is_default DESC, pc.created_at DESC;
+
+-- name: RepointPagesCurrentContent :exec
+UPDATE pages SET current_content_id = $2 WHERE current_content_id = $1;
+
+-- name: RepointPageVersionsContent :exec
+UPDATE page_versions SET content_id = $2 WHERE content_id = $1;
+
+-- name: RepointTemplatesCurrentContent :exec
+UPDATE org_templates SET current_content_id = $2 WHERE current_content_id = $1;
+
+-- name: RepointTemplateVersionsContent :exec
+UPDATE org_template_versions SET content_id = $2 WHERE content_id = $1;
+
+-- name: CountPageContentActiveReferences :one
+SELECT (
+    (SELECT count(*) FROM pages WHERE current_content_id = sqlc.arg('content_id')::uuid) +
+    (SELECT count(*) FROM page_versions WHERE content_id = sqlc.arg('content_id')::uuid) +
+    (SELECT count(*) FROM org_templates WHERE current_content_id = sqlc.arg('content_id')::uuid) +
+    (SELECT count(*) FROM org_template_versions WHERE content_id = sqlc.arg('content_id')::uuid)
+)::int AS ref_count;
+
+-- name: DeletePageContentByID :exec
+DELETE FROM page_content WHERE id = $1;
 
 -- name: DeleteStorageProfile :execrows
 DELETE FROM storage_profiles WHERE id = $1 AND is_default = false;

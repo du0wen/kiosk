@@ -67,6 +67,9 @@ describe("bilingual i18n & design spec compliance", () => {
     assert.equal(translate("en", "admin.tabRecycle"), "Recycle Bin");
     assert.equal(translate("zh", "admin.defaultBadge"), "默认");
     assert.equal(translate("en", "admin.defaultBadge"), "Default");
+    assert.equal(translate("zh", "admin.migKindBackfill"), "跨存储复制补齐");
+    assert.equal(translate("zh", "admin.migKindRepoint"), "复制并切换指向");
+    assert.equal(translate("zh", "admin.migKindOrphanScan"), "孤立对象扫描");
     assert.equal(translate("zh", "settings.dangerSection"), "工作区危险操作");
     assert.equal(translate("en", "settings.dangerSection"), "Danger zone");
   });
@@ -110,6 +113,16 @@ describe("bilingual i18n & design spec compliance", () => {
     assert.match(css, /\.table-scroll\b/, "styles.css must define .table-scroll for responsive horizontal table scrolling");
     assert.match(css, /\.health-banner\b/, "styles.css must define .health-banner for system status overview");
     assert.match(css, /\.status-dot\b/, "styles.css must define .status-dot traffic-light indicator");
+    assert.match(
+      css,
+      /\.field\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)[^}]*min-width:\s*0/s,
+      ".field must constrain grid track with minmax(0, 1fr) and min-width: 0 so selectBox never overflows .form-grid-2",
+    );
+    assert.match(
+      css,
+      /\.select-trigger\s*\{[^}]*min-width:\s*0/s,
+      ".select-trigger must set min-width: 0 to allow ellipsis truncation inside 2-column form grids",
+    );
   });
 });
 

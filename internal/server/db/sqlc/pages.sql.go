@@ -160,6 +160,22 @@ func (q *Queries) ClearDefaultStorageProfiles(ctx context.Context) error {
 	return err
 }
 
+const countPageContentActiveReferences = `-- name: CountPageContentActiveReferences :one
+SELECT (
+    (SELECT count(*) FROM pages WHERE current_content_id = $1::uuid) +
+    (SELECT count(*) FROM page_versions WHERE content_id = $1::uuid) +
+    (SELECT count(*) FROM org_templates WHERE current_content_id = $1::uuid) +
+    (SELECT count(*) FROM org_template_versions WHERE content_id = $1::uuid)
+)::int AS ref_count
+`
+
+func (q *Queries) CountPageContentActiveReferences(ctx context.Context, contentID pgtype.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countPageContentActiveReferences, contentID)
+	var ref_count int32
+	err := row.Scan(&ref_count)
+	return ref_count, err
+}
+
 const countStorageProfileReferences = `-- name: CountStorageProfileReferences :one
 SELECT count(*)::int FROM page_content WHERE storage_profile_id = $1
 `
@@ -370,6 +386,15 @@ func (q *Queries) CreateStorageProfile(ctx context.Context, arg CreateStoragePro
 	return i, err
 }
 
+const deletePageContentByID = `-- name: DeletePageContentByID :exec
+DELETE FROM page_content WHERE id = $1
+`
+
+func (q *Queries) DeletePageContentByID(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deletePageContentByID, id)
+	return err
+}
+
 const deleteStorageProfile = `-- name: DeleteStorageProfile :execrows
 DELETE FROM storage_profiles WHERE id = $1 AND is_default = false
 `
@@ -452,6 +477,33 @@ SELECT id, organization_id, storage_profile_id, object_key, content_hash, size_b
 
 func (q *Queries) GetPageContentByID(ctx context.Context, id pgtype.UUID) (PageContent, error) {
 	row := q.db.QueryRow(ctx, getPageContentByID, id)
+	var i PageContent
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.StorageProfileID,
+		&i.ObjectKey,
+		&i.ContentHash,
+		&i.SizeBytes,
+		&i.Status,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getPageContentByOrgProfileHash = `-- name: GetPageContentByOrgProfileHash :one
+SELECT id, organization_id, storage_profile_id, object_key, content_hash, size_bytes, status, created_at FROM page_content
+WHERE organization_id = $1 AND storage_profile_id = $2 AND content_hash = $3 AND status = 'ready'
+`
+
+type GetPageContentByOrgProfileHashParams struct {
+	OrganizationID   pgtype.UUID `json:"organization_id"`
+	StorageProfileID pgtype.UUID `json:"storage_profile_id"`
+	ContentHash      string      `json:"content_hash"`
+}
+
+func (q *Queries) GetPageContentByOrgProfileHash(ctx context.Context, arg GetPageContentByOrgProfileHashParams) (PageContent, error) {
+	row := q.db.QueryRow(ctx, getPageContentByOrgProfileHash, arg.OrganizationID, arg.StorageProfileID, arg.ContentHash)
 	var i PageContent
 	err := row.Scan(
 		&i.ID,
@@ -631,6 +683,51 @@ UPDATE pages SET view_count = view_count + 1 WHERE id = $1
 func (q *Queries) IncrementPageViewCount(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, incrementPageViewCount, id)
 	return err
+}
+
+const listEnabledPageContentReplicas = `-- name: ListEnabledPageContentReplicas :many
+SELECT pc.id, pc.organization_id, pc.storage_profile_id, pc.object_key, pc.content_hash, pc.size_bytes, pc.status, pc.created_at
+FROM page_content pc
+JOIN storage_profiles sp ON sp.id = pc.storage_profile_id
+WHERE pc.organization_id = $1
+  AND pc.content_hash = $2
+  AND pc.status = 'ready'
+  AND sp.enabled = true
+ORDER BY sp.is_default DESC, pc.created_at DESC
+`
+
+type ListEnabledPageContentReplicasParams struct {
+	OrganizationID pgtype.UUID `json:"organization_id"`
+	ContentHash    string      `json:"content_hash"`
+}
+
+func (q *Queries) ListEnabledPageContentReplicas(ctx context.Context, arg ListEnabledPageContentReplicasParams) ([]PageContent, error) {
+	rows, err := q.db.Query(ctx, listEnabledPageContentReplicas, arg.OrganizationID, arg.ContentHash)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PageContent{}
+	for rows.Next() {
+		var i PageContent
+		if err := rows.Scan(
+			&i.ID,
+			&i.OrganizationID,
+			&i.StorageProfileID,
+			&i.ObjectKey,
+			&i.ContentHash,
+			&i.SizeBytes,
+			&i.Status,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listPageContentByProfile = `-- name: ListPageContentByProfile :many
@@ -956,17 +1053,59 @@ func (q *Queries) RecordStorageProfileHealth(ctx context.Context, arg RecordStor
 	return i, err
 }
 
-const repointPageContentProfile = `-- name: RepointPageContentProfile :exec
-UPDATE page_content SET storage_profile_id = $2 WHERE id = $1
+const repointPageVersionsContent = `-- name: RepointPageVersionsContent :exec
+UPDATE page_versions SET content_id = $2 WHERE content_id = $1
 `
 
-type RepointPageContentProfileParams struct {
-	ID               pgtype.UUID `json:"id"`
-	StorageProfileID pgtype.UUID `json:"storage_profile_id"`
+type RepointPageVersionsContentParams struct {
+	ContentID   pgtype.UUID `json:"content_id"`
+	ContentID_2 pgtype.UUID `json:"content_id_2"`
 }
 
-func (q *Queries) RepointPageContentProfile(ctx context.Context, arg RepointPageContentProfileParams) error {
-	_, err := q.db.Exec(ctx, repointPageContentProfile, arg.ID, arg.StorageProfileID)
+func (q *Queries) RepointPageVersionsContent(ctx context.Context, arg RepointPageVersionsContentParams) error {
+	_, err := q.db.Exec(ctx, repointPageVersionsContent, arg.ContentID, arg.ContentID_2)
+	return err
+}
+
+const repointPagesCurrentContent = `-- name: RepointPagesCurrentContent :exec
+UPDATE pages SET current_content_id = $2 WHERE current_content_id = $1
+`
+
+type RepointPagesCurrentContentParams struct {
+	CurrentContentID   pgtype.UUID `json:"current_content_id"`
+	CurrentContentID_2 pgtype.UUID `json:"current_content_id_2"`
+}
+
+func (q *Queries) RepointPagesCurrentContent(ctx context.Context, arg RepointPagesCurrentContentParams) error {
+	_, err := q.db.Exec(ctx, repointPagesCurrentContent, arg.CurrentContentID, arg.CurrentContentID_2)
+	return err
+}
+
+const repointTemplateVersionsContent = `-- name: RepointTemplateVersionsContent :exec
+UPDATE org_template_versions SET content_id = $2 WHERE content_id = $1
+`
+
+type RepointTemplateVersionsContentParams struct {
+	ContentID   pgtype.UUID `json:"content_id"`
+	ContentID_2 pgtype.UUID `json:"content_id_2"`
+}
+
+func (q *Queries) RepointTemplateVersionsContent(ctx context.Context, arg RepointTemplateVersionsContentParams) error {
+	_, err := q.db.Exec(ctx, repointTemplateVersionsContent, arg.ContentID, arg.ContentID_2)
+	return err
+}
+
+const repointTemplatesCurrentContent = `-- name: RepointTemplatesCurrentContent :exec
+UPDATE org_templates SET current_content_id = $2 WHERE current_content_id = $1
+`
+
+type RepointTemplatesCurrentContentParams struct {
+	CurrentContentID   pgtype.UUID `json:"current_content_id"`
+	CurrentContentID_2 pgtype.UUID `json:"current_content_id_2"`
+}
+
+func (q *Queries) RepointTemplatesCurrentContent(ctx context.Context, arg RepointTemplatesCurrentContentParams) error {
+	_, err := q.db.Exec(ctx, repointTemplatesCurrentContent, arg.CurrentContentID, arg.CurrentContentID_2)
 	return err
 }
 

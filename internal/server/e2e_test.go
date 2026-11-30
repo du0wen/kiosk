@@ -397,5 +397,114 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 		t.Fatalf("expected restored body to contain Go CLI V2, got %q", string(restoredBody))
 	}
 
+	// 10. Storage profile migration lifecycle: backfill -> replica fallback -> repoint -> purge
+	secondaryDir := t.TempDir()
+	createProfBody, _ := json.Marshal(map[string]any{
+		"name":        "Secondary Storage",
+		"provider":    "filesystem",
+		"config":      map[string]any{"rootPath": secondaryDir},
+		"credentials": map[string]any{},
+	})
+	createProfResp, err := sessClient.HTTPClient.Post(appOrigin+"/api/admin/storage/profiles", "application/json", bytes.NewReader(createProfBody))
+	if err != nil || createProfResp.StatusCode != http.StatusCreated {
+		t.Fatalf("POST /api/admin/storage/profiles failed: %v %v", createProfResp, err)
+	}
+	createProfResp.Body.Close()
+
+	type storageProfDTO struct {
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		IsDefault   bool   `json:"isDefault"`
+		ObjectCount int32  `json:"objectCount"`
+		StoredBytes int64  `json:"storedBytes"`
+	}
+	listProfiles := func() (src, dst storageProfDTO) {
+		t.Helper()
+		resp, lErr := sessClient.HTTPClient.Get(appOrigin + "/api/admin/storage/profiles")
+		if lErr != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET /api/admin/storage/profiles failed: %v %v", resp, lErr)
+		}
+		var out struct {
+			Profiles []storageProfDTO `json:"profiles"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		resp.Body.Close()
+		for _, p := range out.Profiles {
+			if p.Name == "Default Local Storage" {
+				src = p
+			} else if p.Name == "Secondary Storage" {
+				dst = p
+			}
+		}
+		return src, dst
+	}
+
+	srcBefore, dstBefore := listProfiles()
+	if srcBefore.ObjectCount == 0 || dstBefore.ObjectCount != 0 {
+		t.Fatalf("expected initial src objects > 0 and dst objects == 0, got src=%+v dst=%+v", srcBefore, dstBefore)
+	}
+
+	runMig := func(kind string) {
+		t.Helper()
+		b, _ := json.Marshal(map[string]any{
+			"kind":            kind,
+			"sourceProfileId": srcBefore.ID,
+			"targetProfileId": dstBefore.ID,
+		})
+		r, mErr := sessClient.HTTPClient.Post(appOrigin+"/api/admin/storage/migrations", "application/json", bytes.NewReader(b))
+		if mErr != nil || r.StatusCode != http.StatusCreated {
+			t.Fatalf("POST /api/admin/storage/migrations (%s) failed: %v %v", kind, r, mErr)
+		}
+		var migOut struct {
+			FailedCount int32  `json:"failedCount"`
+			Status      string `json:"status"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&migOut)
+		r.Body.Close()
+		if migOut.FailedCount != 0 || migOut.Status != "completed" {
+			t.Fatalf("migration %s expected completed with 0 failures, got %+v", kind, migOut)
+		}
+	}
+
+	// 10a. Backfill must record replicated objects in page_content so target objectCount matches source
+	runMig("backfill")
+	srcAfterBackfill, dstAfterBackfill := listProfiles()
+	if srcAfterBackfill.ObjectCount != srcBefore.ObjectCount || dstAfterBackfill.ObjectCount != srcBefore.ObjectCount || dstAfterBackfill.StoredBytes != srcBefore.StoredBytes {
+		t.Fatalf("after backfill: expected dst usage (%d objs, %d B) to match src (%d objs, %d B)",
+			dstAfterBackfill.ObjectCount, dstAfterBackfill.StoredBytes, srcAfterBackfill.ObjectCount, srcAfterBackfill.StoredBytes)
+	}
+
+	// 10b. Promote dst to default & disable src BEFORE repoint: serving must seamlessly fall back to enabled replica
+	opPost := func(profID, op string) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, appOrigin+"/api/admin/storage/profiles/"+profID+"/"+op, nil)
+		resp, oErr := sessClient.HTTPClient.Do(req)
+		if oErr != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("POST /api/admin/storage/profiles/%s/%s failed: %v %v", profID, op, resp, oErr)
+		}
+		resp.Body.Close()
+	}
+	opPost(dstBefore.ID, "enable")
+	opPost(dstBefore.ID, "default")
+	opPost(srcBefore.ID, "disable")
+
+	replicaGetReq, _ := http.NewRequest(http.MethodGet, appOrigin+"/p/"+goPageID, nil)
+	replicaGetReq.Host = "localhost:" + port
+	replicaGetResp, err := rawClient.Do(replicaGetReq)
+	if err != nil || replicaGetResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected replica fallback on /p/%s when source disabled, got %v %v", goPageID, replicaGetResp, err)
+	}
+	replicaGetResp.Body.Close()
+
+	// 10c. Repoint after backfill must switch page/version references cleanly without unique constraint conflicts
+	runMig("repoint")
+	// 10d. Purge removes unreferenced source replicas once target holds verified copies
+	runMig("purge")
+	srcAfterPurge, dstAfterPurge := listProfiles()
+	if srcAfterPurge.ObjectCount != 0 || dstAfterPurge.ObjectCount != srcBefore.ObjectCount {
+		t.Fatalf("after repoint+purge: expected src=0 and dst=%d, got src=%+v dst=%+v",
+			srcBefore.ObjectCount, srcAfterPurge, dstAfterPurge)
+	}
+
 	runGoCLI("logout")
 }

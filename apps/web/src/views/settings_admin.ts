@@ -1339,6 +1339,7 @@ export async function renderAdminView(container: HTMLElement, section: string): 
       [
         { value: "backfill", label: t("admin.migKindBackfill") },
         { value: "repoint", label: t("admin.migKindRepoint") },
+        { value: "purge", label: t("admin.migKindPurge") },
         { value: "orphan_scan", label: t("admin.migKindOrphanScan") },
       ],
       "backfill",
