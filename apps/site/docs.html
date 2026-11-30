@@ -64,8 +64,8 @@
         <h2 data-i18n="docs.contents">On this page</h2>
         <a href="#quickstart" data-i18n="docs.quickstart">Quick start</a>
         <a href="#agent-skill" data-i18n="docs.skillTitle">Teach an agent to use the CLI</a>
-        <a href="#self-host" data-i18n="docs.selfHost">Self-hosting</a>
         <a href="#mcp" data-i18n="docs.mcp">Connect via MCP</a>
+        <a href="#self-host" data-i18n="docs.selfHost">Self-hosting</a>
       </nav>
       <div class="docs-content">
         <section id="quickstart">
@@ -93,21 +93,6 @@ kiosk publish ./dashboard.html</code></pre>
           </ul>
           <p data-i18n="docs.skillPrompt">Run the command without flags to set up both. Start a new agent session in the same project and ask “Publish dashboard.html to Kiosk and return the share URL.”</p>
         </section>
-        <section id="self-host">
-          <h2 data-i18n="docs.selfHost">Self-hosting</h2>
-          <p data-i18n="docs.deploy">Clone the repository and copy the example environment file. Before starting Docker Compose, set APP_ORIGIN, SERVE_ORIGIN, POSTGRES_PASSWORD, and MASTER_KEY in the copied file.</p>
-          <div class="code-block-wrap">
-            <pre><code>git clone https://github.com/du0wen/kiosk.git
-cd kiosk/deploy
-cp .env.example .env</code></pre>
-          </div>
-          <p data-i18n="docs.start">After editing .env, start the services.</p>
-          <div class="code-block-wrap">
-            <pre><code>docker compose up -d</code></pre>
-          </div>
-          <p data-i18n="docs.origins">In production, use two separate registrable HTTPS domains for the console and raw HTML serving. Open /setup on APP_ORIGIN to create your administrator account and workspace.</p>
-          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/04-deployment.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/zh-CN/04-配置与部署运维.md" data-i18n="docs.deploymentReference">Deployment reference on GitHub →</a></p>
-        </section>
         <section id="mcp">
           <h2 data-i18n="docs.mcp">Connect via MCP</h2>
           <p data-i18n="docs.mcpSetup">Create an API token in the console. Adapt this configuration for your MCP client and replace the example token. On a self-hosted instance, use your APP_ORIGIN followed by /mcp.</p>
@@ -126,6 +111,21 @@ cp .env.example .env</code></pre>
             <button id="mcp-copy-btn" class="copy-btn" data-copy-btn type="button">Copy</button>
           </div>
           <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/03-api-and-mcp.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/zh-CN/03-API与MCP契约.md" data-i18n="docs.apiReference">API and MCP reference on GitHub →</a></p>
+        </section>
+        <section id="self-host">
+          <h2 data-i18n="docs.selfHost">Self-hosting</h2>
+          <p data-i18n="docs.deploy">Clone the repository and copy the example environment file. Before starting Docker Compose, set APP_ORIGIN, SERVE_ORIGIN, POSTGRES_PASSWORD, and MASTER_KEY in the copied file.</p>
+          <div class="code-block-wrap">
+            <pre><code>git clone https://github.com/du0wen/kiosk.git
+cd kiosk/deploy
+cp .env.example .env</code></pre>
+          </div>
+          <p data-i18n="docs.start">After editing .env, start the services.</p>
+          <div class="code-block-wrap">
+            <pre><code>docker compose up -d</code></pre>
+          </div>
+          <p data-i18n="docs.origins">In production, use two separate registrable HTTPS domains for the console and raw HTML serving. Open /setup on APP_ORIGIN to create your administrator account and workspace.</p>
+          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/04-deployment.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/zh-CN/04-配置与部署运维.md" data-i18n="docs.deploymentReference">Deployment reference on GitHub →</a></p>
         </section>
       </div>
     </div>

@@ -209,3 +209,8 @@ test("all numbered Chinese guides have indexed English counterparts", () => {
     assert.ok(readDoc(match[1]).includes("(../zh-CN/" + path + ")"), path);
   }
 });
+
+test("MCP setup comes before self-hosting in the docs contents and body", () => {
+  assert.ok(docs.indexOf('href="#mcp"') < docs.indexOf('href="#self-host"'));
+  assert.ok(docs.indexOf('id="mcp"') < docs.indexOf('id="self-host"'));
+});
