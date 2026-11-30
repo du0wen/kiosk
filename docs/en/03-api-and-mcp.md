@@ -1,6 +1,6 @@
 # API and MCP Contracts
 
-[简体中文](../03-API与MCP契约.md)
+[简体中文](../zh-CN/03-API与MCP契约.md)
 
 ## REST API
 

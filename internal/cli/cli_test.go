@@ -80,15 +80,48 @@ func TestStateMappingAndInstallSkill(t *testing.T) {
 		t.Fatal("expected --new to force create")
 	}
 
-	// install-skill idempotency
-	written, err := InstallSkills(root, false, false)
-	if err != nil || len(written) != 2 {
-		t.Fatalf("InstallSkills = %v, err = %v", written, err)
-	}
-	_, _ = InstallSkills(root, false, true)
-	agentsRaw, _ := os.ReadFile(filepath.Join(root, "AGENTS.md"))
-	if strings.Count(string(agentsRaw), "## Publishing HTML with Kiosk") != 1 {
-		t.Fatalf("expected idempotent codex marker once, got:\n%s", string(agentsRaw))
+}
+
+func TestInstallSkills(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		claude, codex bool
+		dirs          []string
+	}{
+		{"both", false, false, []string{".claude", ".agents"}},
+		{"claude", true, false, []string{".claude"}},
+		{"codex", false, true, []string{".agents"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			agents := filepath.Join(root, "AGENTS.md")
+			const existing = "# Existing project instructions\n"
+			if err := os.WriteFile(agents, []byte(existing), 0o644); err != nil {
+				t.Fatal(err)
+			}
+
+			for range 2 {
+				written, err := InstallSkills(root, tc.claude, tc.codex)
+				if err != nil || len(written) != len(tc.dirs) {
+					t.Fatalf("InstallSkills = %v, err = %v", written, err)
+				}
+				for i, dir := range tc.dirs {
+					want := filepath.Join(root, dir, "skills", "kiosk", "SKILL.md")
+					if written[i] != want {
+						t.Fatalf("installed %s, want %s", written[i], want)
+					}
+					content, err := os.ReadFile(want)
+					if err != nil || !strings.HasPrefix(string(content), "---\nname: kiosk\ndescription:") {
+						t.Fatalf("expected skill frontmatter in %s, err = %v", want, err)
+					}
+				}
+			}
+
+			content, err := os.ReadFile(agents)
+			if err != nil || string(content) != existing {
+				t.Fatalf("AGENTS.md changed: %q, err = %v", content, err)
+			}
+		})
 	}
 }
 

@@ -3,10 +3,9 @@ package cli
 import (
 	"os"
 	"path/filepath"
-	"strings"
 )
 
-const claudeSkillMD = `---
+const kioskSkillMD = `---
 name: kiosk
 description: Publish a self-contained HTML page to a shareable Kiosk URL. Use when the user wants to share a generated HTML page, report, or visualization.
 ---
@@ -39,53 +38,26 @@ Run ` + "`kiosk publish <same-file.html>`" + ` again to update the same page at 
 - A public page can be opened by anyone with its link. Do not publish secrets.
 `
 
-const codexMarker = "## Publishing HTML with Kiosk"
-
-const codexSectionMD = `## Publishing HTML with Kiosk
-
-Use the ` + "`kiosk`" + ` CLI to publish a self-contained HTML page to a shareable URL:
-- Authenticate with ` + "`kiosk login`" + `, or configure ` + "`KIOSK_TOKEN`" + ` for headless or CI use.
-- Inline all CSS, JavaScript, fonts, and images. Kiosk's strict CSP blocks external network access.
-- Run ` + "`kiosk publish <file.html>`" + ` for an organization-private page.
-- Add ` + "`--public`" + ` only when the user explicitly wants anyone with the link to access it.
-- Return the printed URL. Re-running the command for the same file updates the same URL.
-- Maximum page size is 2 MB. Never publish secrets.
-`
-
 func InstallSkills(root string, claudeFlag, codexFlag bool) ([]string, error) {
 	both := !claudeFlag && !codexFlag
-	var written []string
-
+	var dirs []string
 	if both || claudeFlag {
-		target := filepath.Join(root, ".claude", "skills", "kiosk", "SKILL.md")
+		dirs = append(dirs, ".claude")
+	}
+	if both || codexFlag {
+		dirs = append(dirs, ".agents")
+	}
+
+	var written []string
+	for _, dir := range dirs {
+		target := filepath.Join(root, dir, "skills", "kiosk", "SKILL.md")
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(target, []byte(claudeSkillMD), 0o644); err != nil {
+		if err := os.WriteFile(target, []byte(kioskSkillMD), 0o644); err != nil {
 			return nil, err
 		}
 		written = append(written, target)
 	}
-
-	if both || codexFlag {
-		target := filepath.Join(root, "AGENTS.md")
-		existingBytes, _ := os.ReadFile(target)
-		existing := string(existingBytes)
-		if !strings.Contains(existing, codexMarker) {
-			sep := ""
-			if existing != "" {
-				if strings.HasSuffix(existing, "\n") {
-					sep = "\n"
-				} else {
-					sep = "\n\n"
-				}
-			}
-			if err := os.WriteFile(target, []byte(existing+sep+codexSectionMD), 0o644); err != nil {
-				return nil, err
-			}
-		}
-		written = append(written, target)
-	}
-
 	return written, nil
 }

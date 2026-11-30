@@ -1,10 +1,10 @@
 # 03 - API 与 MCP 契约
 
-[English](en/api-and-mcp.md)
+[English](../en/03-api-and-mcp.md)
 
 ## 1. REST OpenAPI 契约规范
 
-唯一契约源：[api/openapi.yaml](../api/openapi.yaml)（冻结为 **OpenAPI `3.0.3`**，兼顾 `oapi-codegen` 与前端 `openapi-typescript` 生成器）。
+唯一契约源：[api/openapi.yaml](../../api/openapi.yaml)（冻结为 **OpenAPI `3.0.3`**，兼顾 `oapi-codegen` 与前端 `openapi-typescript` 生成器）。
 
 ### 统一错误响应
 所有非 2xx JSON 错误统一采用如下信封格式：

@@ -4,12 +4,12 @@ Go-first modular rewrite of Kiosk (`kioskd` + `kiosk` + decoupled `apps/web/` SP
 
 ## Documentation
 
-Read [docs/README.md](docs/README.md) (`00-架构总览.md` through `09-UI与样式规范.md`) before designing or implementing non-trivial changes. All UI changes in `apps/web/` and `serving/` must strictly follow [docs/09-UI与样式规范.md](docs/09-UI与样式规范.md).
+Read [docs/README.md](docs/README.md) and its numbered living documents before designing or implementing non-trivial changes. All UI changes in `apps/web/` and `serving/` must strictly follow [docs/zh-CN/09-UI与样式规范.md](docs/zh-CN/09-UI与样式规范.md).
 
 ## Hard Constraints
 
 - **No AI attribution** in commits or PRs (no `Co-Authored-By`, no "Generated with…").
-- **Lightweight workflow**: Align on approach in chat → write failing tests first (**TDD**) → implement cleanly (DRY/YAGNI) → update living docs in `docs/00~08-*.md` and `CHANGELOG.md` in-place. Do **not** create dated `docs/specs/` or `docs/plans/` snapshot files.
+- **Lightweight workflow**: Align on approach in chat → write failing tests first (**TDD**) → implement cleanly (DRY/YAGNI) → update the corresponding English and Chinese living docs under `docs/en/` and `docs/zh-CN/`, plus `CHANGELOG.md`, in place. Do **not** create dated `docs/specs/` or `docs/plans/` snapshot files.
 - **Package boundaries**:
   - `cmd/kiosk`, `internal/cli`, and `pkg/client` must **never** import `internal/server/...`. Run `make check-boundaries` to verify.
   - `internal/server/service/` owns HTTP-agnostic business use cases; `api/`, `mcp/`, and `serving/` depend one-way on `service/` and must **not** import each other.

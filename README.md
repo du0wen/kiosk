@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go](https://img.shields.io/badge/Go-1.26+-00ADD8)](go.mod)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-3.0.3-6BA539)](api/openapi.yaml)
-[![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-2e6f40)](docs/03-API与MCP契约.md)
+[![MCP](https://img.shields.io/badge/MCP-Streamable%20HTTP-2e6f40)](docs/en/03-api-and-mcp.md)
 
 ---
 
@@ -92,7 +92,11 @@ kiosk publish ./report.html --public
 kiosk export <page-id> --format md -o report.md
 ```
 
-### 3. Connect via MCP
+### 3. Set up an agent to use the CLI
+
+After signing in, run `kiosk install-skill` from the project where the agent works. Use `--claude` to install the Claude Code skill at `.claude/skills/kiosk/SKILL.md` or `--codex` to install the Codex skill at `.agents/skills/kiosk/SKILL.md`. With no flags, the command sets up both. Start a new agent session in the same project and ask it to publish an HTML file to Kiosk.
+
+### 4. Connect via MCP
 
 Configure your coding agent (`Claude Desktop`, `Claude Code`, `Cursor`, `Codex`) against `POST /mcp`:
 
@@ -153,4 +157,4 @@ make test               # Run Go unit & PostgreSQL E2E tests
 make build              # Build web SPA + bin/kioskd + bin/kiosk
 ```
 
-Documentation: [`docs/README.md`](docs/README.md) · [`CHANGELOG.md`](CHANGELOG.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)
+Documentation: [`docs/README.md`](docs/README.md) · [简体中文文档](docs/zh-CN/README.md) · [`CHANGELOG.md`](CHANGELOG.md) · [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md)

@@ -1,0 +1,28 @@
+# 01 - Authentication and Permissions
+
+[简体中文](../zh-CN/01-认证与权限.md)
+
+## Credentials
+
+| Credential | Transport and use | Persistence |
+|---|---|---|
+| Browser session | `__Host-kiosk_session` cookie for the console, private viewers, and OIDC authorization. Local HTTP development uses `kiosk_session`. | `sessions.token_hash` stores the SHA-256 hash and the session references `active_organization_id`. |
+| API token | `Authorization: Bearer kiosk_api_<secret>` for the CLI, SDK, and MCP. | The raw token is shown on creation. The database stores its SHA-256 hash and the first 12 hexadecimal characters of its fingerprint. |
+| CLI OIDC token | Bearer token used to exchange for a persistent API token at `POST /api/cli/token`. | Short-lived and single-use. The database stores the hash and `used_at`. |
+
+## Sign-in flows
+
+Email sign-up at `POST /api/auth/sign-up` follows the `allowPublicSignup` policy. Password sign-in at `POST /api/auth/sign-in` verifies an Argon2id hash. GitHub, Google, and enterprise OIDC use `GET /api/auth/oauth/{provider}/start` and its callback, with accounts linked through `user_identities(provider, provider_subject)`.
+
+The CLI keeps the v1 Rust CLI authorization-code and PKCE flow. It starts a loopback listener and opens `GET /api/auth/oauth2/authorize` with `client_id=kiosk-cli`, a loopback redirect, and an `S256` challenge. After browser sign-in, a short-lived authorization code returns to the listener. The CLI exchanges it at `POST /api/auth/oauth2/token` using its verifier, then calls `POST /api/cli/token` for the API token saved in `~/.config/kiosk/config.json`.
+
+## Token scopes and roles
+
+| Scope | Access |
+|---|---|
+| `identity:read` | Read `/api/v1/me` |
+| `pages:read` | Read and list pages and organization templates |
+| `pages:write` | Publish, update, rename, delete, and change visibility |
+| `pages:export` | Export Markdown, HTML, PDF, PNG, and JPEG |
+
+Owners have full organization permissions, including transfer and deletion. Admins manage settings, branding, security, templates, membership, and all pages. Members can publish and manage their own pages, with exports governed by `org_settings.allow_member_export`. System administrators, matched by the configured `adminEmails`, can use `/api/admin/*` to manage readiness, signup policy, moderation, storage, and migrations.

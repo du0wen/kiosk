@@ -1,6 +1,6 @@
 # Configuration and Deployment
 
-[简体中文](../04-配置与部署运维.md)
+[简体中文](../zh-CN/04-配置与部署运维.md)
 
 ## Configuration precedence
 

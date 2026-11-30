@@ -7,15 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 ## [Unreleased]
 
 ### Added
-- Added a bilingual documentation page to the website with CLI, self-hosting, and MCP quick starts.
+- Added a bilingual documentation page to the website with CLI, agent setup, self-hosting, and MCP quick starts.
 - Added English API, MCP, and deployment guides and linked to them from the English website.
 
 ### Changed
+- Made English the default for the website and repository documentation entry points. Grouped Simplified Chinese documentation under `docs/zh-CN/` and added English counterparts for all numbered guides.
 - Grouped the console, static website, and optional renderer under `apps/`. Updated build and release paths to match.
 - Replaced the website language toggle with a dropdown that displays the active language.
 - Added the GitHub mark and repository star count to the website’s repository links.
 
 ### Fixed
+- Install the Codex skill in the project’s `.agents/skills/kiosk/` directory and preserve existing `AGENTS.md` files.
+- Kept Home and Docs navigation available on both website pages, including narrow screens and local previews.
 - Completed English and Simplified Chinese localization for the static website, including the page title, accessibility labels, preview text, and copy feedback.
 - Use relative asset URLs so the static website can load from a subdirectory.
 
@@ -29,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ### Changed
 - Re-architected Kiosk into a Go-first modular monorepo (`kioskd` single-binary server + `kiosk` cross-platform Go CLI + public `pkg/client` SDK + embedded ~33 KB zero-framework TypeScript SPA + optional `render/` Playwright container), archiving the v1 Next.js + Rust codebase under `legacy/v0.1` while preserving 100% CLI & API compatibility.
-- Migrated and redesigned `site/` (`kioskai.dev` static portal) and all `web/` console views, `/v/{id}` viewer header (`internal/server/serving/serving.go`), and CLI login callback (`internal/cli/login.go`) under the **Claude Editorial Warmth** specification (`docs/09-UI与样式规范.md`: `#FAF9F5` parchment canvas, `#F3F1EA` warm stone, `#C96442` terracotta accent, `Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`, custom `selectBox` dropdowns, pill switches, `⋯` action menus, zero ad-hoc inline `style:`, and 100% `zh`/`en` copy parity).
+- Migrated and redesigned `site/` (`kioskai.dev` static portal) and all `web/` console views, `/v/{id}` viewer header (`internal/server/serving/serving.go`), and CLI login callback (`internal/cli/login.go`) under the **Claude Editorial Warmth** specification (`docs/zh-CN/09-UI与样式规范.md`: `#FAF9F5` parchment canvas, `#F3F1EA` warm stone, `#C96442` terracotta accent, `Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`, custom `selectBox` dropdowns, pill switches, `⋯` action menus, zero ad-hoc inline `style:`, and 100% `zh`/`en` copy parity).
 - Reorganized System Admin (`/admin/*`) into 4 single-responsibility tabs: `系统状态` (`/admin/overview` with overall health beacon banner and 4 three-layer traffic-light telemetry cards showing probe latency), `存储配置` (`/admin/storage` with multi-backend profile management & online Backfill/Repoint migration jobs), `内容治理` (`/admin/reports`), and `回收站` (`/admin/recycle`).
 - Implemented full mobile & narrow-viewport responsive adaptation (`≤ 880px` / `≤ 640px`): sticky `.mobile-topbar` + off-canvas slide-over `.sidebar` drawer, collapsible desktop sidebar, horizontal `.table-scroll` wrappers with `document.body`-anchored floating `⋯` menus, and single-row swipeable `.segmented-tabs`.
 

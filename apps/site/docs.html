@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kiosk Documentation</title>
-  <meta name="description" data-i18n-content="docs.description" content="Connect to Kiosk through the CLI or MCP. Both work with a hosted or self-hosted Kiosk instance." />
+  <meta name="description" data-i18n-content="docs.description" content="Kiosk guides for CLI usage, agent setup, self-hosting, and MCP." />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="./apple-icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,13 +15,16 @@
 <body>
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="./">
+      <a class="brand" href="./index.html">
         <img src="./icon.svg" alt="Kiosk" />
         <span>Kiosk</span>
       </a>
       <nav class="nav-links" data-i18n-aria-label="nav.primary" aria-label="Primary">
-        <a href="./" data-i18n="nav.home">Home</a>
+        <a href="./index.html" data-i18n="nav.home">Home</a>
         <a href="./docs.html" aria-current="page" data-i18n="nav.docs">Docs</a>
+        <a class="nav-section" href="./index.html#features" data-i18n="nav.features">Capabilities</a>
+        <a class="nav-section" href="./index.html#security" data-i18n="nav.security">Security</a>
+        <a class="nav-section" href="./docs.html#mcp" data-i18n="nav.mcp">MCP</a>
       </nav>
       <div class="header-actions">
         <div id="language-picker" class="language-picker">
@@ -55,22 +58,12 @@
   <main class="container docs-main">
     <header class="docs-intro">
       <h1 data-i18n="docs.title">Kiosk Documentation</h1>
-      <p data-i18n="docs.description">Connect to Kiosk through the CLI or MCP. Both work with a hosted or self-hosted Kiosk instance.</p>
-      <ul class="docs-entry-links">
-        <li>
-          <a href="#quickstart" data-i18n="docs.cliEntry">CLI setup</a>
-          <span data-i18n="docs.cliUse">Use the terminal or a script to sign in and publish HTML with the kiosk command.</span>
-        </li>
-        <li>
-          <a href="#mcp" data-i18n="docs.mcpEntry">MCP setup</a>
-          <span data-i18n="docs.mcpUse">Let an MCP-compatible assistant publish and list pages directly. MCP works without installing the CLI.</span>
-        </li>
-      </ul>
     </header>
     <div class="docs-layout">
       <nav class="docs-toc" aria-label="On this page" data-i18n-aria-label="docs.contents">
         <h2 data-i18n="docs.contents">On this page</h2>
         <a href="#quickstart" data-i18n="docs.quickstart">Quick start</a>
+        <a href="#agent-skill" data-i18n="docs.skillTitle">Teach an agent to use the CLI</a>
         <a href="#self-host" data-i18n="docs.selfHost">Self-hosting</a>
         <a href="#mcp" data-i18n="docs.mcp">Connect via MCP</a>
       </nav>
@@ -88,6 +81,18 @@
 kiosk publish ./dashboard.html</code></pre>
           </div>
         </section>
+        <section id="agent-skill">
+          <h2 data-i18n="docs.skillTitle">Teach an agent to use the CLI</h2>
+          <p data-i18n="docs.skillIntro">Installing the CLI makes the kiosk command available. To give Claude Code or Codex publishing instructions, sign in with kiosk login and run this command from the project where your agent works.</p>
+          <div class="code-block-wrap">
+            <pre><code>kiosk install-skill</code></pre>
+          </div>
+          <ul>
+            <li data-i18n="docs.skillClaude">Claude Code: kiosk install-skill --claude writes .claude/skills/kiosk/SKILL.md.</li>
+            <li data-i18n="docs.skillCodex">Codex: kiosk install-skill --codex writes .agents/skills/kiosk/SKILL.md.</li>
+          </ul>
+          <p data-i18n="docs.skillPrompt">Run the command without flags to set up both. Start a new agent session in the same project and ask “Publish dashboard.html to Kiosk and return the share URL.”</p>
+        </section>
         <section id="self-host">
           <h2 data-i18n="docs.selfHost">Self-hosting</h2>
           <p data-i18n="docs.deploy">Clone the repository and copy the example environment file. Before starting Docker Compose, set APP_ORIGIN, SERVE_ORIGIN, POSTGRES_PASSWORD, and MASTER_KEY in the copied file.</p>
@@ -101,7 +106,7 @@ cp .env.example .env</code></pre>
             <pre><code>docker compose up -d</code></pre>
           </div>
           <p data-i18n="docs.origins">In production, use two separate registrable HTTPS domains for the console and raw HTML serving. Open /setup on APP_ORIGIN to create your administrator account and workspace.</p>
-          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/deployment.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/04-配置与部署运维.md" data-i18n="docs.deploymentReference">Deployment reference on GitHub →</a></p>
+          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/04-deployment.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/zh-CN/04-配置与部署运维.md" data-i18n="docs.deploymentReference">Deployment reference on GitHub →</a></p>
         </section>
         <section id="mcp">
           <h2 data-i18n="docs.mcp">Connect via MCP</h2>
@@ -120,7 +125,7 @@ cp .env.example .env</code></pre>
 }</code></pre>
             <button id="mcp-copy-btn" class="copy-btn" data-copy-btn type="button">Copy</button>
           </div>
-          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/api-and-mcp.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/03-API与MCP契约.md" data-i18n="docs.apiReference">API and MCP reference on GitHub →</a></p>
+          <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/03-api-and-mcp.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/zh-CN/03-API与MCP契约.md" data-i18n="docs.apiReference">API and MCP reference on GitHub →</a></p>
         </section>
       </div>
     </div>

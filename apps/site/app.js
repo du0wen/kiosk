@@ -30,11 +30,12 @@ const I18N = {
     "nav.home": "Home",
     "nav.docs": "Docs",
     "docs.title": "Kiosk Documentation",
-    "docs.description": "Connect to Kiosk through the CLI or MCP. Both work with a hosted or self-hosted Kiosk instance.",
-    "docs.cliEntry": "CLI setup",
-    "docs.cliUse": "Use the terminal or a script to sign in and publish HTML with the kiosk command.",
-    "docs.mcpEntry": "MCP setup",
-    "docs.mcpUse": "Let an MCP-compatible assistant publish and list pages directly. MCP works without installing the CLI.",
+    "docs.description": "Kiosk guides for CLI usage, agent setup, self-hosting, and MCP.",
+    "docs.skillTitle": "Teach an agent to use the CLI",
+    "docs.skillIntro": "Installing the CLI makes the kiosk command available. To give Claude Code or Codex publishing instructions, sign in with kiosk login and run this command from the project where your agent works.",
+    "docs.skillClaude": "Claude Code: kiosk install-skill --claude writes .claude/skills/kiosk/SKILL.md.",
+    "docs.skillCodex": "Codex: kiosk install-skill --codex writes .agents/skills/kiosk/SKILL.md.",
+    "docs.skillPrompt": "Run the command without flags to set up both. Start a new agent session in the same project and ask “Publish dashboard.html to Kiosk and return the share URL.”",
     "docs.quickstart": "Quick start",
     "docs.selfHost": "Self-hosting",
     "docs.mcp": "Connect via MCP",
@@ -129,11 +130,12 @@ const I18N = {
     "nav.home": "首页",
     "nav.docs": "文档",
     "docs.title": "Kiosk 文档",
-    "docs.description": "Kiosk 支持 CLI 和 MCP 两种接入方式，两者均可连接托管或自托管实例。",
-    "docs.cliEntry": "CLI 接入",
-    "docs.cliUse": "在终端或脚本中使用 kiosk 命令登录并发布 HTML。",
-    "docs.mcpEntry": "MCP 接入",
-    "docs.mcpUse": "让支持 MCP 的助手直接发布和列出页面。MCP 接入无需安装 CLI。",
+    "docs.description": "Kiosk 的 CLI 使用、Agent 配置、自托管部署和 MCP 接入指南。",
+    "docs.skillTitle": "让 Agent 使用 CLI",
+    "docs.skillIntro": "安装 CLI 后可以运行 kiosk 命令。先用 kiosk login 登录，再在 Agent 工作的项目目录运行以下命令，为 Claude Code 或 Codex 添加发布指引。",
+    "docs.skillClaude": "Claude Code：kiosk install-skill --claude 会写入 .claude/skills/kiosk/SKILL.md。",
+    "docs.skillCodex": "Codex：kiosk install-skill --codex 会写入 .agents/skills/kiosk/SKILL.md。",
+    "docs.skillPrompt": "直接运行该命令会同时配置两者。然后在同一项目开启新的 Agent 会话，并说「把 dashboard.html 发布到 Kiosk，把分享链接发给我」。",
     "docs.quickstart": "快速开始",
     "docs.selfHost": "自托管部署",
     "docs.mcp": "接入 MCP",
@@ -239,7 +241,7 @@ function detectLocale() {
   } catch {
     // A browser can block access to local storage.
   }
-  return normalizeLocale(navigator.language) || "en";
+  return "en";
 }
 
 let currentLocale = detectLocale();

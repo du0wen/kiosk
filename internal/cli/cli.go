@@ -398,7 +398,7 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 		},
 	}
 	skillCmd.Flags().BoolVar(&skillClaude, "claude", false, "Install Claude Code skill (.claude/skills/kiosk/SKILL.md)")
-	skillCmd.Flags().BoolVar(&skillCodex, "codex", false, "Append Kiosk instructions to AGENTS.md")
+	skillCmd.Flags().BoolVar(&skillCodex, "codex", false, "Install Codex skill (.agents/skills/kiosk/SKILL.md)")
 	rootCmd.AddCommand(skillCmd)
 
 	// templates

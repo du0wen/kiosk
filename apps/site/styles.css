@@ -130,6 +130,12 @@ pre {
   color: var(--ink-primary);
 }
 
+.nav-links a[aria-current="page"] {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.32em;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -925,7 +931,7 @@ pre {
     transform: rotate(90deg);
   }
 
-  .nav-links {
+  .nav-section {
     display: none;
   }
 
@@ -935,6 +941,35 @@ pre {
 }
 
 @media (max-width: 640px) {
+  .header-inner {
+    height: auto;
+    min-height: 94px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 8px;
+  }
+
+  .nav-links {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    gap: 20px;
+  }
+
+  .nav-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+  }
+
+  .nav-links .nav-section {
+    display: none;
+  }
+
+  .header-actions {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
   .mock-bars {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -946,10 +981,6 @@ pre {
 
 
 @media (max-width: 400px) {
-  .header-inner {
-    gap: 8px;
-  }
-
   .header-actions > .btn-secondary {
     display: none;
   }
@@ -961,10 +992,6 @@ pre {
 }
 
 /* Documentation */
-.nav-links a[aria-current="page"] {
-  color: var(--accent);
-}
-
 .docs-main {
   padding-block: 56px 72px;
 }
@@ -975,34 +1002,15 @@ pre {
 }
 
 .docs-intro h1 {
-  margin: 0 0 12px;
+  margin: 0;
   font-family: var(--font-serif);
   font-size: clamp(2.25rem, 5vw, 3.5rem);
   font-weight: 500;
   line-height: 1.1;
 }
 
-.docs-intro p,
 .docs-content p {
   color: var(--ink-secondary);
-}
-
-.docs-entry-links {
-  margin-block: 16px 0;
-  padding-inline-start: 20px;
-  color: var(--ink-secondary);
-}
-
-.docs-entry-links li + li {
-  margin-block-start: 8px;
-}
-
-.docs-entry-links a {
-  margin-inline-end: 6px;
-  color: var(--accent-hover);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
 }
 
 .docs-layout {
@@ -1066,6 +1074,10 @@ pre {
 
   .docs-toc {
     position: static;
+  }
+
+  .docs-content section {
+    scroll-margin-top: 110px;
   }
 
   .docs-toc a {

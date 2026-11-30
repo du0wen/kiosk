@@ -39,7 +39,8 @@ test("the site's language preference takes precedence and accepts regional tags"
   assert.equal(setup({ saved: { kiosk_site_locale: "en", kiosk_locale: "zh" } }).detectLocale(), "en");
   assert.equal(setup({ saved: { kiosk_locale: "zh-CN" } }).detectLocale(), "zh");
   assert.equal(setup({ saved: { kiosk_site_locale: "invalid", kiosk_locale: "zh" } }).detectLocale(), "zh");
-  assert.equal(setup({ language: "zh-TW", blocked: true }).detectLocale(), "zh");
+  assert.equal(setup({ language: "zh-CN" }).detectLocale(), "en");
+  assert.equal(setup({ language: "zh-TW", blocked: true }).detectLocale(), "en");
   assert.equal(setup({ language: "fr-FR" }).detectLocale(), "en");
 });
 
@@ -158,12 +159,53 @@ test("the homepage links to a bilingual documentation page", () => {
   assert.equal(document.title, "Kiosk Documentation");
 });
 
-test("the docs introduce both integration methods with links to their setup sections", () => {
-  assert.match(docs, /href="#quickstart" data-i18n="docs\.cliEntry"/);
-  assert.match(docs, /href="#mcp" data-i18n="docs\.mcpEntry"/);
+test("the CLI guide documents how to install agent instructions", () => {
+  assert.match(docs, /href="#agent-skill"/);
+  assert.match(docs, /id="agent-skill"/);
+  assert.match(docs, /kiosk install-skill<\/code>/);
+  assert.match(docs, /kiosk install-skill --claude/);
+  assert.match(docs, /kiosk install-skill --codex/);
   const { I18N } = setup();
   for (const dict of [I18N.en, I18N.zh]) {
-    assert.ok(dict["docs.cliEntry"].includes("CLI"));
-    assert.ok(dict["docs.mcpEntry"].includes("MCP"));
+    assert.match(dict["docs.skillClaude"], /\.claude\/skills\/kiosk\/SKILL\.md/);
+    assert.match(dict["docs.skillCodex"], /\.agents\/skills\/kiosk\/SKILL\.md/);
+  }
+});
+
+test("both pages share header links with a current-page marker", () => {
+  const links = page => page.match(/<nav class="nav-links"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  const homeNav = links(html);
+  const docsNav = links(docs);
+  const withoutCurrent = nav => nav.replace(' aria-current="page"', '');
+  assert.equal(withoutCurrent(homeNav), withoutCurrent(docsNav));
+  assert.match(homeNav, /href="\.\/index\.html" aria-current="page"/);
+  assert.match(docsNav, /href="\.\/docs\.html" aria-current="page"/);
+  assert.match(docs, /class="brand" href="\.\/index\.html"/);
+});
+
+test("the docs root links to separate English and Chinese directories", () => {
+  const docsRoot = new URL("../docs/", import.meta.url);
+  const index = readFileSync(new URL("README.md", docsRoot), "utf8");
+  assert.match(index, /\]\(en\/04-deployment\.md\)/);
+  assert.match(index, /\]\(zh-CN\/README\.md\)/);
+  const zhIndex = readFileSync(new URL("zh-CN/README.md", docsRoot), "utf8");
+  assert.match(zhIndex, /\[English\]\(\.\.\/README\.md\)/);
+  for (const [, path] of zhIndex.matchAll(/\]\((0\d-[^)]*\.md)\)/g)) {
+    assert.ok(readFileSync(new URL("zh-CN/" + path, docsRoot)).length > 0, path);
+  }
+});
+
+test("all numbered Chinese guides have indexed English counterparts", () => {
+  const root = new URL("../docs/", import.meta.url);
+  const readDoc = path => readFileSync(new URL(path, root), "utf8");
+  const chinese = [...readDoc("zh-CN/README.md").matchAll(/\]\((0\d-[^)]*\.md)\)/g)];
+  assert.equal(chinese.length, 10);
+  const englishIndex = readDoc("README.md");
+  for (const [, path] of chinese) {
+    const match = readDoc("zh-CN/" + path).match(/\[English\]\(\.\.\/(en\/[^)]+)\)/);
+    assert.ok(match, path);
+    assert.ok(match[1].startsWith("en/" + path.slice(0, 3)), match[1]);
+    assert.ok(englishIndex.includes("(" + match[1] + ")"), match[1]);
+    assert.ok(readDoc(match[1]).includes("(../zh-CN/" + path + ")"), path);
   }
 });
