@@ -12,6 +12,8 @@
 
 ## Sign-in flows
 
+Sign-in uses an email address and password. When public sign-up is enabled, select **Sign up** on the sign-in screen to open the registration form, which also asks for a name.
+
 Email sign-up at `POST /api/auth/sign-up` follows the `allowPublicSignup` policy. Password sign-in at `POST /api/auth/sign-in` verifies an Argon2id hash. GitHub, Google, and enterprise OIDC use `GET /api/auth/oauth/{provider}/start` and its callback, with accounts linked through `user_identities(provider, provider_subject)`.
 
 The CLI keeps the v1 Rust CLI authorization-code and PKCE flow. It starts a loopback listener and opens `GET /api/auth/oauth2/authorize` with `client_id=kiosk-cli`, a loopback redirect, and an `S256` challenge. After browser sign-in, a short-lived authorization code returns to the listener. The CLI exchanges it at `POST /api/auth/oauth2/token` using its verifier, then calls `POST /api/cli/token` for the API token saved in `~/.config/kiosk/config.json`.

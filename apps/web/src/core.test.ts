@@ -39,6 +39,15 @@ describe("router helpers", () => {
 });
 
 describe("bilingual i18n & design spec compliance", () => {
+  it("labels the authentication switch with the destination mode", () => {
+    const source = fs.readFileSync(path.join(import.meta.dirname, "views", "standalone.ts"), "utf8");
+    assert.ok(source.includes('t(isSignUp ? "auth.switchSignIn" : "auth.switchSignUp")'));
+    assert.match(translate("zh", "auth.switchSignIn"), /返回登录/);
+    assert.match(translate("zh", "auth.switchSignUp"), /立即注册/);
+    assert.match(translate("en", "auth.switchSignIn"), /Sign in/);
+    assert.match(translate("en", "auth.switchSignUp"), /Sign up/);
+  });
+
   it("resolves zh and en keys with parameter interpolation", () => {
     assert.equal(translate("zh", "nav.pages"), "页面管理");
     assert.equal(translate("en", "nav.pages"), "Pages");

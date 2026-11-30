@@ -109,7 +109,7 @@ export async function renderAuthView(
                 draw();
               },
             },
-            t(isSignUp ? "auth.switchSignUp" : "auth.switchSignIn"),
+            t(isSignUp ? "auth.switchSignIn" : "auth.switchSignUp"),
           )
         : null,
     );
