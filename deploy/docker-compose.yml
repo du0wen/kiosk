@@ -50,7 +50,7 @@ services:
   kioskd:
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.kioskd
+      dockerfile: Dockerfile
     container_name: kiosk-server
     restart: unless-stopped
     ports:

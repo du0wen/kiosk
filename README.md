@@ -145,7 +145,8 @@ Visit `${APP_ORIGIN}/setup` on first launch to initialize your administrator acc
 - [`apps/render/`](apps/render) — Optional air-gapped Playwright Chromium microservice
 - [`packaging/npm/cli/`](packaging/npm/cli) & [`scripts/`](scripts) — `@kioskai/cli` npm wrapper and shell/PowerShell installers
 - [`apps/site/`](apps/site) — Static landing portal (`kioskai.dev`)
-- [`deploy/`](deploy) — Multi-stage `Dockerfile.kioskd` & `docker-compose.yml`
+- [`Dockerfile`](Dockerfile) — Multi-stage `kioskd` image build
+- [`deploy/`](deploy) — Docker Compose and its environment template
 
 ## Development & Verification
 

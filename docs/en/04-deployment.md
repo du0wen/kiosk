@@ -20,6 +20,10 @@
 | `RENDER_SERVICE_URL` | No | Optional Playwright renderer URL. PDF, PNG, and JPEG exports require the renderer. |
 | `RENDER_SHARED_SECRET` | With render | Shared secret sent by `kioskd` in the `x-render-secret` header. |
 
+## Docker image
+
+Build the server image from the repository root with `docker build -t kiosk-server .`. The root [Dockerfile](../../Dockerfile) includes the web console.
+
 ## Docker Compose
 
 Copy [deploy/.env.example](../../deploy/.env.example) to `deploy/.env` and set `APP_ORIGIN`, `SERVE_ORIGIN`, `POSTGRES_PASSWORD`, and `MASTER_KEY`. Run the following from the repository root to start `kioskd`, PostgreSQL, and Redis using [the Compose file](../../deploy/docker-compose.yml).

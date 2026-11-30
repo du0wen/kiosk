@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 - Added English API, MCP, and deployment guides and linked to them from the English website.
 
 ### Changed
+- Moved the server Dockerfile to the repository root for standard Docker builds and updated Docker Compose and the image release workflow.
 - Made English the default for the website and repository documentation entry points. Grouped Simplified Chinese documentation under `docs/zh-CN/` and added English counterparts for all numbered guides.
 - Grouped the console, static website, and optional renderer under `apps/`. Updated build and release paths to match.
 - Replaced the website language toggle with a dropdown that displays the active language.

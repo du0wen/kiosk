@@ -20,7 +20,8 @@ Kiosk v2 replaces the Next.js server and Rust CLI with separable Go-first compon
 | `internal/server/{storage,renderclient,setup}/` | Storage profiles and migration, optional rendering client, and first-run setup |
 | `internal/server/db/` | PostgreSQL pool, goose migrations, hand-written SQL queries, and generated sqlc code |
 | `apps/web/`, `apps/site/`, and `apps/render/` | Console SPA, static website, and optional Node.js and Playwright renderer |
-| `deploy/` | Server Dockerfile and Compose deployment |
+| `Dockerfile` | Server image build |
+| `deploy/` | Self-hosted Docker Compose configuration and environment template |
 
 `cmd/kiosk`, `internal/cli`, and `pkg/client` must remain independent of `internal/server/...`. Run `make check-boundaries` to verify this. The API, MCP, and serving packages use the service layer independently. The console uses public OpenAPI endpoints and standard browser sign-in flows. These boundaries allow components to move to separate repositories if needed.
 
