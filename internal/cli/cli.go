@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -83,12 +82,33 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 		return usageError{err: err}
 	})
 
-	requireClient := func() (*client.Client, Config, error) {
-		cfg := ResolveConfig(opts.HomeDir, opts.Env)
-		if cfg.Token == "" {
-			return nil, cfg, errors.New("not logged in. Run `kiosk login` or set KIOSK_TOKEN")
+	var orgFlag string
+	rootCmd.PersistentFlags().StringVar(&orgFlag, "org", "", "Organization (slug, name, or ID) to act as for this command")
+
+	requireCreds := func() (Credentials, *client.Client, error) {
+		creds, err := ResolveCredentials(opts.HomeDir, opts.Env, orgFlag)
+		if err != nil {
+			return creds, nil, err
 		}
-		return client.New(cfg.APIBase).WithToken(cfg.Token), cfg, nil
+		return creds, client.New(creds.APIBase).WithToken(creds.Token), nil
+	}
+	requireClient := func() (*client.Client, Credentials, error) {
+		creds, sdk, err := requireCreds()
+		return sdk, creds, err
+	}
+	// ensureOrg fills in the organization for KIOSK_TOKEN credentials.
+	ensureOrg := func(ctx context.Context, creds Credentials, sdk *client.Client) (Credentials, error) {
+		if creds.OrgID != "" {
+			return creds, nil
+		}
+		me, err := sdk.Me(ctx)
+		if err != nil {
+			return creds, err
+		}
+		if me.Organization != nil {
+			creds.OrgID, creds.OrgSlug = me.Organization.ID, me.Organization.Slug
+		}
+		return creds, nil
 	}
 
 	// version
@@ -104,10 +124,14 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 	var loginToken, loginHost string
 	loginCmd := &cobra.Command{
 		Use:   "login",
-		Short: "Log in through the browser or with an API token",
+		Short: "Log in to an organization through the browser or with an API token",
+		Long:  "Log in to an organization. Each organization keeps its own token; logging in to another organization adds it and makes it active.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			cfg := ResolveConfig(opts.HomeDir, opts.Env)
-			apiBase := cfg.APIBase
+			if orgFlag != "" {
+				return usageError{err: errors.New("login does not accept --org; choose the organization on the authorization page")}
+			}
+			cfg := LoadConfig(opts.HomeDir)
+			apiBase := DefaultLoginAPIBase(cfg, opts.Env)
 			if loginHost != "" {
 				norm, err := NormalizeAPIBase(loginHost)
 				if err != nil {
@@ -117,19 +141,6 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			}
 
 			tok := strings.TrimSpace(loginToken)
-			if tok == "" && loginHost == "" {
-				// Interactive fallback if stdin has data, else browser login
-				reader := bufio.NewReader(opts.Stdin)
-				if reader.Buffered() > 0 {
-					line, _ := reader.ReadString('\n')
-					if strings.TrimSpace(line) == "2" {
-						rawURL, _ := reader.ReadString('\n')
-						if norm, nErr := NormalizeAPIBase(rawURL); nErr == nil {
-							apiBase = norm
-						}
-					}
-				}
-			}
 			if tok == "" {
 				minted, err := BrowserLogin(cmd.Context(), apiBase, opts.BrowserOpener, stdout)
 				if err != nil {
@@ -143,14 +154,20 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			if err != nil {
 				return err
 			}
-			if err := SaveConfig(opts.HomeDir, Config{Token: tok, APIBase: apiBase}); err != nil {
-				return err
+			if me.Organization == nil || me.Organization.Slug == "" {
+				return errors.New("token is not bound to an organization")
 			}
+			org := me.Organization
 			email := ""
 			if me.User != nil {
 				email = me.User.Email
 			}
-			_, _ = fmt.Fprintf(stdout, "Logged in as %s (%s)\n", email, AppOriginFromAPIBase(apiBase))
+			cfg.Profiles[org.Slug] = Profile{Token: tok, APIBase: apiBase, OrgID: org.ID, OrgSlug: org.Slug, OrgName: org.Name, Email: email}
+			cfg.ActiveOrg = org.Slug
+			if err := SaveConfig(opts.HomeDir, cfg); err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(stdout, "Logged in as %s to %s (%s) at %s\n", email, org.Name, org.Slug, AppOriginFromAPIBase(apiBase))
 			return nil
 		},
 	}
@@ -159,15 +176,75 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 	rootCmd.AddCommand(loginCmd)
 
 	// logout
-	rootCmd.AddCommand(&cobra.Command{
+	var logoutAll bool
+	logoutCmd := &cobra.Command{
 		Use:   "logout",
-		Short: "Remove the saved API token",
+		Short: "Remove the saved token for the active organization (or --org / --all)",
 		RunE: func(_ *cobra.Command, _ []string) error {
-			cfg := ResolveConfig(opts.HomeDir, opts.Env)
-			if err := SaveConfig(opts.HomeDir, Config{Token: "", APIBase: cfg.APIBase}); err != nil {
+			cfg := LoadConfig(opts.HomeDir)
+			var msg string
+			switch {
+			case logoutAll:
+				cfg.Profiles = map[string]Profile{}
+				cfg.ActiveOrg = ""
+				msg = "Logged out of all organizations."
+			case orgFlag != "":
+				key, p, ok := cfg.FindProfile(orgFlag)
+				if !ok {
+					return fmt.Errorf("not logged in to organization %q", orgFlag)
+				}
+				delete(cfg.Profiles, key)
+				if cfg.ActiveOrg == key {
+					cfg.ActiveOrg = ""
+				}
+				msg = fmt.Sprintf("Logged out of %s (%s).", p.OrgName, p.OrgSlug)
+			default:
+				p, ok := cfg.Profiles[cfg.ActiveOrg]
+				if !ok {
+					_, _ = fmt.Fprintln(stdout, "Not logged in.")
+					return nil
+				}
+				delete(cfg.Profiles, cfg.ActiveOrg)
+				cfg.ActiveOrg = ""
+				msg = fmt.Sprintf("Logged out of %s (%s).", p.OrgName, p.OrgSlug)
+			}
+			if err := SaveConfig(opts.HomeDir, cfg); err != nil {
 				return err
 			}
-			_, _ = fmt.Fprintln(stdout, "Logged out.")
+			_, _ = fmt.Fprintln(stdout, msg)
+			if cfg.ActiveOrg == "" && len(cfg.Profiles) > 0 {
+				_, _ = fmt.Fprintln(stdout, "No active organization. Run `kiosk use <org>` to choose one.")
+			}
+			return nil
+		},
+	}
+	logoutCmd.Flags().BoolVar(&logoutAll, "all", false, "Log out of all organizations")
+	rootCmd.AddCommand(logoutCmd)
+
+	// use
+	rootCmd.AddCommand(&cobra.Command{
+		Use:   "use [org]",
+		Short: "Show or switch the active organization",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(_ *cobra.Command, cArgs []string) error {
+			cfg := LoadConfig(opts.HomeDir)
+			if len(cArgs) == 0 {
+				p, ok := cfg.Profiles[cfg.ActiveOrg]
+				if !ok {
+					return errors.New("no active organization. Run `kiosk login` or `kiosk use <org>`")
+				}
+				_, _ = fmt.Fprintf(stdout, "%s (%s) %s at %s\n", p.OrgSlug, p.OrgName, p.Email, AppOriginFromAPIBase(p.APIBase))
+				return nil
+			}
+			key, p, ok := cfg.FindProfile(cArgs[0])
+			if !ok {
+				return fmt.Errorf("not logged in to organization %q. Run `kiosk login` and select it", cArgs[0])
+			}
+			cfg.ActiveOrg = key
+			if err := SaveConfig(opts.HomeDir, cfg); err != nil {
+				return err
+			}
+			_, _ = fmt.Fprintf(stdout, "Switched to %s (%s).\n", p.OrgName, p.OrgSlug)
 			return nil
 		},
 	})
@@ -194,15 +271,29 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 		Use:   "orgs",
 		Short: "List organizations you belong to",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			sdk, _, err := requireClient()
+			creds, sdk, err := requireCreds()
 			if err != nil {
+				return err
+			}
+			if creds, err = ensureOrg(cmd.Context(), creds, sdk); err != nil {
 				return err
 			}
 			orgs, err := sdk.ListOrgs(cmd.Context())
 			if err != nil {
 				return err
 			}
-			return writePrettyJSON(stdout, map[string]any{"organizations": orgs})
+			cfg := LoadConfig(opts.HomeDir)
+			type orgEntry struct {
+				client.OrganizationSummary
+				LoggedIn bool `json:"loggedIn"`
+				Current  bool `json:"current"`
+			}
+			entries := make([]orgEntry, 0, len(orgs))
+			for _, o := range orgs {
+				_, _, loggedIn := cfg.FindProfileByOrgID(o.ID)
+				entries = append(entries, orgEntry{OrganizationSummary: o, LoggedIn: loggedIn, Current: o.ID == creds.OrgID})
+			}
+			return writePrettyJSON(stdout, map[string]any{"organizations": entries})
 		},
 	})
 
@@ -214,7 +305,7 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 		Short: "Publish or update an HTML file",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, cArgs []string) error {
-			sdk, _, err := requireClient()
+			creds, sdk, err := requireCreds()
 			if err != nil {
 				return err
 			}
@@ -236,8 +327,27 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			if pubPublic {
 				vis = "public"
 			}
+			if creds, err = ensureOrg(cmd.Context(), creds, sdk); err != nil {
+				return err
+			}
 
 			targetID, isUpdate := ResolveIdentity(root, file, pubID, pubForceNew)
+			if isUpdate && pubID == "" {
+				// Keep "same file, same URL": update the page in the org it was published to.
+				mapped := ReadState(root).Pages[key]
+				if mapped.OrgID != "" && mapped.OrgID != creds.OrgID {
+					if creds.Explicit || creds.FromEnv {
+						return fmt.Errorf("%s was published to organization %q; use --org %s to update it, or --new to create a new page in %q", cArgs[0], mapped.OrgSlug, mapped.OrgSlug, creds.OrgSlug)
+					}
+					_, p, ok := LoadConfig(opts.HomeDir).FindProfileByOrgID(mapped.OrgID)
+					if !ok {
+						return fmt.Errorf("%s was published to organization %q, which you are not logged in to. Run `kiosk login` and select it, or use --new", cArgs[0], mapped.OrgSlug)
+					}
+					creds = p.Credentials(false)
+					sdk = client.New(creds.APIBase).WithToken(creds.Token)
+					_, _ = fmt.Fprintf(stderr, "(updating existing page in organization %s)\n", creds.OrgSlug)
+				}
+			}
 			var outID, outURL string
 			if isUpdate {
 				res, uErr := sdk.UpdatePage(cmd.Context(), targetID, string(rawHTML), client.PublishOptions{Title: title, Visibility: vis})
@@ -253,7 +363,7 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 				outID, outURL = res.ID, res.URL
 			}
 
-			if err := WriteMapping(root, key, PageMapping{ID: outID, URL: outURL}); err != nil {
+			if err := WriteMapping(root, key, PageMapping{ID: outID, URL: outURL, OrgID: creds.OrgID, OrgSlug: creds.OrgSlug}); err != nil {
 				return err
 			}
 			if pubJSON {

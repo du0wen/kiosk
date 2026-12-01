@@ -25,7 +25,8 @@ Publish a self-contained HTML page with the ` + "`kiosk`" + ` CLI.
 1. Write one self-contained HTML file. Inline all CSS, JavaScript, fonts, and images. Kiosk's strict CSP blocks external network requests, scripts, styles, images, fetch calls, and form posts.
 2. Run ` + "`kiosk publish <file.html>`" + ` for an organization-private page.
 3. Add ` + "`--public`" + ` only when the user explicitly wants anyone with the link to access it.
-4. Return the URL printed by the command to the user.
+4. Pages go to the active organization (` + "`kiosk use`" + ` shows it). Add ` + "`--org <slug>`" + ` only when the user names another organization they have logged in to; ` + "`kiosk orgs`" + ` lists them.
+5. Return the URL printed by the command to the user.
 
 ## Update
 

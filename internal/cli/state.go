@@ -14,8 +14,10 @@ const (
 )
 
 type PageMapping struct {
-	ID  string `json:"id"`
-	URL string `json:"url"`
+	ID      string `json:"id"`
+	URL     string `json:"url"`
+	OrgID   string `json:"orgId,omitempty"`
+	OrgSlug string `json:"orgSlug,omitempty"`
 }
 
 type State struct {

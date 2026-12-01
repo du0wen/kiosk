@@ -18,6 +18,28 @@ Email sign-up at `POST /api/auth/sign-up` follows the `allowPublicSignup` policy
 
 The CLI keeps the v1 Rust CLI authorization-code and PKCE flow. It starts a loopback listener and opens `GET /api/auth/oauth2/authorize` with `client_id=kiosk-cli`, a loopback redirect, and an `S256` challenge. After browser sign-in, `kioskd` redirects to the `/authorize` consent page, where the user selects a single organization to authorize, reviews the requested scopes, and approves or denies via `POST /api/auth/oauth2/authorize`. Approval returns a short-lived authorization code bound to the selected organization to the loopback listener (denial returns `error=access_denied`). The CLI exchanges the code at `POST /api/auth/oauth2/token` using its verifier, then calls `POST /api/cli/token` for the organization-scoped API token saved in `~/.config/kiosk/config.json`.
 
+### CLI organization profiles
+
+Every API token is bound to exactly one organization, so the CLI stores one profile per organization in `~/.config/kiosk/config.json` (mode `0600`), keyed by organization slug:
+
+```json
+{
+  "activeOrg": "acme",
+  "profiles": {
+    "acme": { "token": "kiosk_api_…", "apiBase": "https://app.kioskai.dev/api/v1", "orgId": "…", "orgSlug": "acme", "orgName": "Acme", "email": "alice@acme.com" }
+  }
+}
+```
+
+- `kiosk login` adds or refreshes the profile for the organization chosen on the consent page and makes it active. Profiles for other organizations are kept.
+- `kiosk use [org]` shows or switches the active organization. `org` can be a slug, name, or ID.
+- `--org <org>` (on any command) or `KIOSK_ORG` selects a profile for one command without changing the active organization.
+- `kiosk orgs` lists every organization the user belongs to and marks each one with `loggedIn` (a local profile exists) and `current` (the organization this command acts as).
+- `kiosk logout` removes the active profile; `--org <org>` removes a specific one and `--all` removes every profile.
+- Token precedence: `KIOSK_TOKEN` > `--org` > `KIOSK_ORG` > `activeOrg`. Combining `KIOSK_TOKEN` with `--org` is an error.
+
+`.kiosk/pages.json` records the `orgId` and `orgSlug` for each published file. Re-running `kiosk publish` on that file updates the page in its original organization, using that organization's profile even if another organization is active. If `--org`, `KIOSK_ORG`, or `KIOSK_TOKEN` points at a different organization, the command fails; add `--new` to create a separate page there.
+
 ## Token scopes and roles
 
 | Scope | Access |

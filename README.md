@@ -21,7 +21,7 @@ AI coding assistants generate rich, interactive single-page HTML artifacts (dash
 **Kiosk v2 solves this with a calm, Go-first architecture:**
 - **Double-Origin Isolation & Zero-Network CSP:** Console sessions (`__Host-` cookies) live exclusively on `APP_ORIGIN`, while user HTML renders on an isolated `SERVE_ORIGIN` inside sandboxed iframes with `default-src 'none'; connect-src 'none'; form-action 'none'`.
 - **Single-Binary Go Server (`kioskd`):** Embeds a ~33 KB zero-framework TypeScript SPA (`apps/web/`) and SQL migrations into one static binary (`< 40 MB` idle RSS).
-- **Native Go CLI (`kiosk`) & Go SDK (`pkg/client`):** Cross-platform static binaries (`macOS`, `Linux`, `Windows`) with loopback OIDC PKCE login, same-URL updates, template lookup, and 100% compatibility with v1 `~/.config/kiosk/config.json` and `.kiosk/pages.json`.
+- **Native Go CLI (`kiosk`) & Go SDK (`pkg/client`):** Cross-platform static binaries (`macOS`, `Linux`, `Windows`) with loopback OIDC PKCE login, per-organization credential profiles (`kiosk use`, `--org`), same-URL updates, and template lookup.
 - **Stateless MCP & Frozen OpenAPI `3.0.3`:** Direct `POST /mcp` integration for Claude Desktop, Claude Code, Cursor, and Codex using scoped `kiosk_api_*` tokens.
 - **Multi-Backend Storage & Admin Governance:** Online configuration and live migration across Local Disk, S3, Cloudflare R2, MinIO, and Vercel Blob (AES-256-GCM encrypted credentials), versioned org HTML templates, diagonal viewer watermarks, and a cross-workspace soft-delete Recycle Bin.
 - **Optional Air-Gapped Renderer (`apps/render/`):** Markdown and HTML exports work natively in Go with zero external runtime; enable the isolated Playwright container profile only when pixel-accurate PDF/PNG/JPEG rendering is needed.
@@ -87,6 +87,11 @@ kiosk publish ./dashboard.html
 
 # Publish publicly
 kiosk publish ./report.html --public
+
+# Work with several organizations: log in once per org, then switch or target one
+kiosk login            # repeat and pick another workspace to add it
+kiosk use acme         # switch the active organization
+kiosk publish ./q4.html --org beta
 
 # Export as Markdown, HTML, PDF, or PNG
 kiosk export <page-id> --format md -o report.md

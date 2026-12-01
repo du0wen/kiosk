@@ -25,7 +25,7 @@ No active milestone is listed. Phases 0–4 have been accepted.
 
 - [x] Implement login, logout, whoami, publish, share, export, list, open, delete, templates, template, install-skill, and version with Cobra and the Go SDK.
 - [x] Install project skills under `.agents/skills/kiosk/` for Codex and `.claude/skills/kiosk/` for Claude Code.
-- [x] Preserve the v1 CLI configuration and page mapping formats, including `0600` configuration permissions and environment-variable precedence.
+- [x] Store one credential profile per organization in `~/.config/kiosk/config.json` (`0600`, switched with `kiosk use`, `--org`, or `KIOSK_ORG`; `KIOSK_TOKEN` takes precedence) and record each page's organization in `.kiosk/pages.json`.
 - [x] Verify loopback PKCE login over HTTP and run the PostgreSQL end-to-end CLI tests and package-boundary checks.
 
 ### Phase 2 - Standalone console

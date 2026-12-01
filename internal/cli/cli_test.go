@@ -46,7 +46,10 @@ func TestNormalizeAPIBaseAndConfig(t *testing.T) {
 	}
 
 	home := t.TempDir()
-	if err := SaveConfig(home, Config{Token: "kiosk_api_abc", APIBase: got2}); err != nil {
+	cfg := Config{ActiveOrg: "acme", Profiles: map[string]Profile{
+		"acme": {Token: "kiosk_api_abc", APIBase: got2, OrgID: "org-a", OrgSlug: "acme", OrgName: "Acme"},
+	}}
+	if err := SaveConfig(home, cfg); err != nil {
 		t.Fatalf("SaveConfig failed: %v", err)
 	}
 	info, err := os.Stat(ConfigPath(home))
@@ -56,10 +59,223 @@ func TestNormalizeAPIBaseAndConfig(t *testing.T) {
 	if info.Mode().Perm() != 0o600 {
 		t.Errorf("expected 0600 permissions on config.json, got %o", info.Mode().Perm())
 	}
+	if loaded := LoadConfig(home); loaded.ActiveOrg != "acme" || loaded.Profiles["acme"].Token != "kiosk_api_abc" {
+		t.Fatalf("unexpected loaded config: %+v", loaded)
+	}
 
-	resolved := ResolveConfig(home, map[string]string{"KIOSK_TOKEN": "kiosk_api_env"})
-	if resolved.Token != "kiosk_api_env" || resolved.APIBase != got2 {
-		t.Fatalf("unexpected resolved config: %+v", resolved)
+	resolved, err := ResolveCredentials(home, map[string]string{"KIOSK_TOKEN": "kiosk_api_env"}, "")
+	if err != nil || resolved.Token != "kiosk_api_env" || resolved.APIBase != got2 || !resolved.FromEnv {
+		t.Fatalf("unexpected resolved credentials: %+v, err = %v", resolved, err)
+	}
+}
+
+func TestResolveCredentials(t *testing.T) {
+	home := t.TempDir()
+	cfg := Config{ActiveOrg: "acme", Profiles: map[string]Profile{
+		"acme": {Token: "tok_a", APIBase: "https://a.example/api/v1", OrgID: "org-a", OrgSlug: "acme", OrgName: "Acme Inc"},
+		"beta": {Token: "tok_b", APIBase: "https://b.example/api/v1", OrgID: "org-b", OrgSlug: "beta", OrgName: "Beta Team"},
+	}}
+	if err := SaveConfig(home, cfg); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name      string
+		env       map[string]string
+		orgFlag   string
+		wantToken string
+		wantOrg   string
+		explicit  bool
+		wantErr   string
+	}{
+		{name: "active org", env: map[string]string{}, wantToken: "tok_a", wantOrg: "org-a"},
+		{name: "flag by slug", env: map[string]string{}, orgFlag: "beta", wantToken: "tok_b", wantOrg: "org-b", explicit: true},
+		{name: "flag by name", env: map[string]string{}, orgFlag: "beta team", wantToken: "tok_b", wantOrg: "org-b", explicit: true},
+		{name: "flag by id", env: map[string]string{}, orgFlag: "org-b", wantToken: "tok_b", wantOrg: "org-b", explicit: true},
+		{name: "KIOSK_ORG env", env: map[string]string{"KIOSK_ORG": "beta"}, wantToken: "tok_b", wantOrg: "org-b", explicit: true},
+		{name: "flag beats KIOSK_ORG", env: map[string]string{"KIOSK_ORG": "beta"}, orgFlag: "acme", wantToken: "tok_a", wantOrg: "org-a", explicit: true},
+		{name: "unknown org", env: map[string]string{}, orgFlag: "gamma", wantErr: "not logged in to organization"},
+		{name: "flag with KIOSK_TOKEN", env: map[string]string{"KIOSK_TOKEN": "tok_env"}, orgFlag: "beta", wantErr: "cannot be combined"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ResolveCredentials(home, tc.env, tc.orgFlag)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("err = %v, want containing %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if got.Token != tc.wantToken || got.OrgID != tc.wantOrg || got.Explicit != tc.explicit {
+				t.Fatalf("got %+v", got)
+			}
+		})
+	}
+
+	empty := t.TempDir()
+	if _, err := ResolveCredentials(empty, map[string]string{}, ""); err == nil || !strings.Contains(err.Error(), "not logged in") {
+		t.Fatalf("expected not logged in error, got %v", err)
+	}
+}
+
+func TestMultiOrgProfiles(t *testing.T) {
+	orgs := map[string]struct{ id, slug, name string }{
+		"Bearer tok_a": {"org-a", "acme", "Acme"},
+		"Bearer tok_b": {"org-b", "beta", "Beta"},
+	}
+	type call struct{ method, path, auth string }
+	var calls []call
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth := r.Header.Get("Authorization")
+		org, ok := orgs[auth]
+		if !ok {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"error":{"code":"unauthorized","message":"bad token"}}`))
+			return
+		}
+		calls = append(calls, call{r.Method, r.URL.Path, auth})
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/me":
+			_, _ = w.Write([]byte(`{"user":{"id":"u1","name":"Alice","email":"alice@example.com"},"organization":{"id":"` + org.id + `","name":"` + org.name + `","slug":"` + org.slug + `"},"role":"owner"}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/orgs":
+			_, _ = w.Write([]byte(`{"organizations":[{"id":"org-a","name":"Acme","slug":"acme","role":"owner","isActive":false,"createdAt":"2026-11-29T00:00:00Z"},{"id":"org-b","name":"Beta","slug":"beta","role":"member","isActive":false,"createdAt":"2026-11-30T00:00:00Z"},{"id":"org-c","name":"Gamma","slug":"gamma","role":"member","isActive":false,"createdAt":"2026-11-30T00:00:00Z"}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/pages":
+			id := "page-" + org.slug
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":"` + id + `","url":"http://app/v/` + id + `","rawUrl":"http://serve/p/` + id + `","visibility":"org","createdAt":"2026-11-29T00:00:00Z"}`))
+		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/api/v1/pages/"):
+			id := strings.TrimPrefix(r.URL.Path, "/api/v1/pages/")
+			_, _ = w.Write([]byte(`{"id":"` + id + `","url":"http://app/v/` + id + `","rawUrl":"http://serve/p/` + id + `","visibility":"org","updatedAt":"2026-11-29T00:01:00Z"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	home := t.TempDir()
+	workDir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(workDir, "demo.html"), []byte("<h1>Demo</h1>"), 0o600)
+	env := map[string]string{}
+	execCLI := func(args ...string) (int, string, string) {
+		var out, errBuf bytes.Buffer
+		code := RunWithEnv(args, Options{HomeDir: home, WorkDir: workDir, Env: env, BrowserOpener: func(string) error { return nil }}, &out, &errBuf)
+		return code, out.String(), errBuf.String()
+	}
+	mustRun := func(args ...string) (string, string) {
+		t.Helper()
+		code, out, errS := execCLI(args...)
+		if code != 0 {
+			t.Fatalf("%v failed (%d): %s", args, code, errS)
+		}
+		return out, errS
+	}
+	lastCall := func() call { return calls[len(calls)-1] }
+
+	// Logging in to a second org adds a profile instead of replacing the first.
+	mustRun("login", "--token", "tok_a", "--host", srv.URL)
+	if out, _ := mustRun("login", "--token", "tok_b", "--host", srv.URL); !strings.Contains(out, "Beta") {
+		t.Fatalf("login output should name the organization: %q", out)
+	}
+	cfg := LoadConfig(home)
+	if cfg.ActiveOrg != "beta" || len(cfg.Profiles) != 2 || cfg.Profiles["acme"].Token != "tok_a" || cfg.Profiles["beta"].OrgID != "org-b" {
+		t.Fatalf("unexpected config after two logins: %+v", cfg)
+	}
+
+	// use without args prints the current org; use <org> switches.
+	if out, _ := mustRun("use"); !strings.Contains(out, "beta") {
+		t.Fatalf("use should print current org, got %q", out)
+	}
+	if code, _, errS := execCLI("use", "gamma"); code == 0 || !strings.Contains(errS, "kiosk login") {
+		t.Fatalf("use unknown org should fail with login hint (%d): %s", code, errS)
+	}
+	mustRun("use", "Acme")
+	if LoadConfig(home).ActiveOrg != "acme" {
+		t.Fatal("use Acme did not switch active org")
+	}
+
+	// orgs annotates local login state and the current org.
+	out, _ := mustRun("orgs")
+	var orgsObj struct {
+		Organizations []struct {
+			Slug     string `json:"slug"`
+			LoggedIn bool   `json:"loggedIn"`
+			Current  bool   `json:"current"`
+		} `json:"organizations"`
+	}
+	if err := json.Unmarshal([]byte(out), &orgsObj); err != nil || len(orgsObj.Organizations) != 3 {
+		t.Fatalf("orgs output invalid: %v %q", err, out)
+	}
+	for _, o := range orgsObj.Organizations {
+		wantLogged := o.Slug != "gamma"
+		wantCurrent := o.Slug == "acme"
+		if o.LoggedIn != wantLogged || o.Current != wantCurrent {
+			t.Fatalf("unexpected annotation for %s: %+v", o.Slug, o)
+		}
+	}
+
+	// --org applies to a single command only.
+	mustRun("whoami", "--org", "beta")
+	if lastCall().auth != "Bearer tok_b" {
+		t.Fatalf("--org beta should use tok_b, got %s", lastCall().auth)
+	}
+	if LoadConfig(home).ActiveOrg != "acme" {
+		t.Fatal("--org must not change the active org")
+	}
+
+	// Publish in acme records the org in .kiosk/pages.json.
+	mustRun("publish", "demo.html")
+	if c := lastCall(); c.method != http.MethodPost || c.auth != "Bearer tok_a" {
+		t.Fatalf("unexpected publish call: %+v", c)
+	}
+	if m := ReadState(workDir).Pages["demo.html"]; m.ID != "page-acme" || m.OrgID != "org-a" || m.OrgSlug != "acme" {
+		t.Fatalf("unexpected mapping: %+v", m)
+	}
+
+	// After switching orgs, re-publishing updates the page in its original org.
+	mustRun("use", "beta")
+	_, errS := mustRun("publish", "demo.html")
+	if c := lastCall(); c.method != http.MethodPut || c.path != "/api/v1/pages/page-acme" || c.auth != "Bearer tok_a" {
+		t.Fatalf("expected update in original org, got %+v", c)
+	}
+	if !strings.Contains(errS, "acme") {
+		t.Fatalf("expected a note about updating in acme, got %q", errS)
+	}
+
+	// An explicit, conflicting --org is rejected unless --new is given.
+	if code, _, errS := execCLI("publish", "demo.html", "--org", "beta"); code == 0 || !strings.Contains(errS, "--new") {
+		t.Fatalf("conflicting --org should fail with --new hint (%d): %s", code, errS)
+	}
+	mustRun("publish", "demo.html", "--org", "beta", "--new")
+	if c := lastCall(); c.method != http.MethodPost || c.auth != "Bearer tok_b" {
+		t.Fatalf("expected new page in beta, got %+v", c)
+	}
+	if m := ReadState(workDir).Pages["demo.html"]; m.ID != "page-beta" || m.OrgID != "org-b" {
+		t.Fatalf("unexpected mapping after --new: %+v", m)
+	}
+
+	// KIOSK_TOKEN cannot be combined with --org.
+	env["KIOSK_TOKEN"] = "tok_a"
+	if code, _, errS := execCLI("whoami", "--org", "beta"); code == 0 || !strings.Contains(errS, "cannot be combined") {
+		t.Fatalf("expected KIOSK_TOKEN/--org conflict (%d): %s", code, errS)
+	}
+	delete(env, "KIOSK_TOKEN")
+
+	// logout --org removes one profile; logout removes the active one; --all clears everything.
+	mustRun("logout", "--org", "acme")
+	if cfg := LoadConfig(home); len(cfg.Profiles) != 1 || cfg.ActiveOrg != "beta" {
+		t.Fatalf("unexpected config after logout --org acme: %+v", cfg)
+	}
+	mustRun("login", "--token", "tok_a", "--host", srv.URL)
+	mustRun("logout")
+	if cfg := LoadConfig(home); len(cfg.Profiles) != 1 || cfg.ActiveOrg != "" || cfg.Profiles["beta"].Token != "tok_b" {
+		t.Fatalf("unexpected config after logout: %+v", cfg)
+	}
+	mustRun("logout", "--all")
+	if cfg := LoadConfig(home); len(cfg.Profiles) != 0 {
+		t.Fatalf("logout --all should clear profiles: %+v", cfg)
 	}
 }
 
