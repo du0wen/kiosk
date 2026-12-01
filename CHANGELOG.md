@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-30
+
+### Added
+- Added per-organization CLI credential profiles: `kiosk login` now adds a profile for the selected organization instead of replacing the saved token, `kiosk use [org]` shows or switches the active organization, and a global `--org <org>` flag / `KIOSK_ORG` env var targets one organization for a single command (`KIOSK_TOKEN` still takes precedence and cannot be combined with `--org`).
+- `kiosk orgs` marks each organization with `loggedIn` and `current`; `kiosk logout` accepts `--org <org>` and `--all`.
+- `.kiosk/pages.json` records each page's `orgId` / `orgSlug`, and re-publishing a file updates the page in its original organization; an explicit conflicting organization requires `--new`.
+
+### Changed
+- **Breaking:** `~/.config/kiosk/config.json` now uses `{ "activeOrg", "profiles": { "<slug>": { ... } } }`; the top-level `token` / `apiBase` fields are no longer read. Run `kiosk login` again after upgrading.
+- Removed the undocumented stdin server-selection fallback from `kiosk login`; use `--host` instead.
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
