@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"text/tabwriter"
+	"unicode"
 
 	"github.com/du0wen/kiosk/pkg/client"
 	"github.com/spf13/cobra"
@@ -451,7 +453,9 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 	rootCmd.AddCommand(exportCmd)
 
 	// list
-	rootCmd.AddCommand(&cobra.Command{
+	var listJSON bool
+	var listCursor string
+	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List pages in the active organization",
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -459,13 +463,52 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			if err != nil {
 				return err
 			}
-			res, err := sdk.ListPages(cmd.Context(), "")
+			res, err := sdk.ListPages(cmd.Context(), listCursor)
 			if err != nil {
 				return err
 			}
-			return writePrettyJSON(stdout, res)
+			if listJSON {
+				return writePrettyJSON(stdout, res)
+			}
+			if len(res.Pages) == 0 {
+				_, err := fmt.Fprintln(stdout, "No pages found.")
+				return err
+			}
+
+			table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+			if _, err := fmt.Fprintln(table, "ID\tTITLE\tVISIBILITY\tURL"); err != nil {
+				return err
+			}
+			for _, page := range res.Pages {
+				title := ""
+				if page.Title != nil {
+					title = strings.TrimSpace(strings.Map(func(r rune) rune {
+						if unicode.IsControl(r) || unicode.IsSpace(r) {
+							return ' '
+						}
+						return r
+					}, *page.Title))
+				}
+				if title == "" {
+					title = "(untitled)"
+				}
+				if _, err := fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", page.ID, title, page.Visibility, page.URL); err != nil {
+					return err
+				}
+			}
+			if err := table.Flush(); err != nil {
+				return err
+			}
+			if res.NextCursor != nil {
+				_, err := fmt.Fprintf(stdout, "\nShowing %d of %d pages.\nNext cursor: %s\n", len(res.Pages), res.Total, *res.NextCursor)
+				return err
+			}
+			return nil
 		},
-	})
+	}
+	listCmd.Flags().StringVar(&listCursor, "cursor", "", "Fetch the next page using the previous result cursor")
+	listCmd.Flags().BoolVar(&listJSON, "json", false, "Output page list as JSON")
+	rootCmd.AddCommand(listCmd)
 
 	// open
 	rootCmd.AddCommand(&cobra.Command{

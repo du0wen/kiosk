@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-11-30
+
+### Added
+- Added cursor pagination to `kiosk list`. Use `--cursor` with the cursor from the previous page.
+- Added sign-in progress and transitions, plus an animated confirmation dialog for signing out or switching accounts during CLI authorization.
+
+### Changed
+- **Breaking:** `kiosk list` now shows a table by default. Update scripts to use `kiosk list --json` for the previous JSON format.
+- Reduced the minimum password length for email sign-up and first-run admin setup from 12 to 8 characters.
+
 ## [2.2.0] - 2026-11-30
 
 ### Added

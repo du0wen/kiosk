@@ -12,7 +12,9 @@
 
 ## Sign-in flows
 
-Sign-in uses an email address and password. When public sign-up is enabled, select **Sign up** on the sign-in screen to open the registration form, which also asks for a name.
+Sign-in uses an email address and password. When public sign-up is enabled, select **Sign up** on the sign-in screen to open the registration form, which also asks for a name. Registration and first-run admin setup require a password of at least eight characters.
+
+The console shows progress while it signs in and fades out the form before redirecting. Signing out or switching accounts on the CLI consent page opens a confirmation dialog.
 
 Email sign-up at `POST /api/auth/sign-up` follows the `allowPublicSignup` policy. Password sign-in at `POST /api/auth/sign-in` verifies an Argon2id hash. GitHub, Google, and enterprise OIDC use `GET /api/auth/oauth/{provider}/start` and its callback, with accounts linked through `user_identities(provider, provider_subject)`.
 
@@ -37,6 +39,8 @@ Every API token is bound to exactly one organization, so the CLI stores one prof
 - `kiosk orgs` lists every organization the user belongs to and marks each one with `loggedIn` (a local profile exists) and `current` (the organization this command acts as).
 - `kiosk logout` removes the active profile; `--org <org>` removes a specific one and `--all` removes every profile.
 - Token precedence: `KIOSK_TOKEN` > `--org` > `KIOSK_ORG` > `activeOrg`. Combining `KIOSK_TOKEN` with `--org` is an error.
+
+`kiosk list` displays page IDs, titles, visibility, and links for the selected workspace. Use `kiosk list --json` for the previous JSON format in scripts. To fetch the next page, pass the displayed cursor to `kiosk list --cursor "<cursor>"`. Scripts can combine `--cursor` with `--json` and stop when `nextCursor` is `null`.
 
 `.kiosk/pages.json` records the `orgId` and `orgSlug` for each published file. Re-running `kiosk publish` on that file updates the page in its original organization, using that organization's profile even if another organization is active. If `--org`, `KIOSK_ORG`, or `KIOSK_TOKEN` points at a different organization, the command fails; add `--new` to create a separate page there.
 

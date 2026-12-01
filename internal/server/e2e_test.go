@@ -75,12 +75,19 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 
 	// 1. Session SignUp + Me
 	sessClient := client.NewSessionClient(appOrigin)
-	reg, err := sessClient.SignUpEmail(ctx, "Founder", "founder@acme.com", "super-secure-password-123")
+	if _, err := sessClient.SignUpEmail(ctx, "Founder", "founder@acme.com", "密码测试一二三"); err == nil || !strings.Contains(err.Error(), "at least 8 characters") {
+		t.Fatalf("expected minimum length error for seven characters, got %v", err)
+	}
+	reg, err := sessClient.SignUpEmail(ctx, "Founder", "founder@acme.com", "test1234")
 	if err != nil {
 		t.Fatalf("SignUpEmail failed: %v", err)
 	}
 	if reg.ActiveOrganizationID == "" {
 		t.Fatal("expected activeOrganizationId on sign-up")
+	}
+
+	if _, err := sessClient.SignInEmail(ctx, "founder@acme.com", "test1234"); err != nil {
+		t.Fatalf("SignInEmail with an eight-character password failed: %v", err)
 	}
 
 	me, err := sessClient.Me(ctx)

@@ -525,23 +525,46 @@ export function toast(message: string, tone: "info" | "error" | "success" = "inf
   window.setTimeout(() => item.remove(), 3500);
 }
 
-export function openModal(title: string, content: HTMLElement): () => void {
+export async function finishAnimations(element: HTMLElement): Promise<void> {
+  await Promise.allSettled(element.getAnimations().map((animation) => animation.finished));
+}
+
+export function openModal(
+  title: string,
+  content: HTMLElement,
+  options?: { animated?: boolean; canDismiss?: () => boolean },
+): () => Promise<void> {
   activePopoverCleanup?.();
-  const dialog = el("dialog", { className: "modal" });
-  const close = () => {
+  const dialog = el("dialog", { className: options?.animated ? "modal modal-animated" : "modal", ariaLabel: title });
+  let closing = false;
+  const close = async () => {
+    if (closing) return;
+    closing = true;
     activePopoverCleanup?.();
+    if (options?.animated) {
+      dialog.inert = true;
+      dialog.classList.add("is-closing");
+      await finishAnimations(dialog);
+    }
     dialog.close();
     dialog.remove();
+  };
+  const dismiss = () => {
+    if (options?.canDismiss?.() !== false) void close();
   };
   const header = el(
     "div",
     { className: "modal-header" },
     el("h3", null, title),
-    el("button", { type: "button", className: "btn btn-ghost btn-sm btn-icon", onClick: close }, "✕"),
+    el("button", { type: "button", className: "btn btn-ghost btn-sm btn-icon", ariaLabel: t("common.close"), onClick: dismiss }, "✕"),
   );
   dialog.append(header, el("div", { className: "modal-body" }, content));
+  dialog.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    dismiss();
+  });
   dialog.addEventListener("click", (e) => {
-    if (e.target === dialog) close();
+    if (e.target === dialog) dismiss();
   });
   document.body.appendChild(dialog);
   dialog.showModal();

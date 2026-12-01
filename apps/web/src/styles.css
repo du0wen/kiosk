@@ -1894,3 +1894,76 @@ dialog.modal::backdrop {
     overflow-y: auto;
   }
 }
+
+.auth-dialog-actions {
+  justify-content: flex-end;
+}
+
+.auth-error {
+  color: var(--danger);
+}
+
+.auth-error:empty {
+  position: absolute;
+}
+
+.btn[aria-busy="true"]::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: auth-spin 700ms linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-card,
+  .modal-animated[open] {
+    animation: auth-enter 180ms ease-out both;
+  }
+
+  .auth-card.is-closing,
+  .modal-animated[open].is-closing {
+    animation: auth-exit 140ms ease-in both;
+    pointer-events: none;
+  }
+
+  .modal-animated[open]::backdrop {
+    animation: auth-backdrop-in 180ms ease-out both;
+  }
+
+  .modal-animated[open].is-closing::backdrop {
+    animation: auth-backdrop-out 140ms ease-in both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn[aria-busy="true"]::before {
+    animation: none;
+  }
+}
+
+@keyframes auth-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes auth-exit {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(6px); }
+}
+
+@keyframes auth-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes auth-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes auth-spin {
+  to { transform: rotate(1turn); }
+}

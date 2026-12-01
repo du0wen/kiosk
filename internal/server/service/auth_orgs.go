@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/du0wen/kiosk/internal/server/auth"
 	"github.com/du0wen/kiosk/internal/server/db"
@@ -78,8 +79,8 @@ func (s *Service) RegisterEmail(ctx context.Context, name, email, password, work
 	if cleanName == "" || !strings.Contains(cleanEmail, "@") {
 		return sqlc.User{}, pgtype.UUID{}, "", BadRequest("Valid name and email are required")
 	}
-	if len(password) < 12 {
-		return sqlc.User{}, pgtype.UUID{}, "", BadRequest("Password must be at least 12 characters")
+	if utf8.RuneCountInString(password) < 8 {
+		return sqlc.User{}, pgtype.UUID{}, "", BadRequest("Password must be at least 8 characters")
 	}
 	if _, err := q.GetUserByEmail(ctx, cleanEmail); err == nil {
 		return sqlc.User{}, pgtype.UUID{}, "", Conflict("email_taken", "Email is already registered")

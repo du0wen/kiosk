@@ -2,7 +2,7 @@ import { api, ApiClientError, type MeResponse, type OrganizationSummary } from "
 import { el, icon, languageSelect, openModal, selectBox, toast } from "./dom.ts";
 import { getLocale, onLocaleChange, setLocale, t } from "./i18n.ts";
 import { matchRoute, navigate, onRouteChange } from "./router.ts";
-import { renderAuthorizeView, renderAuthView, renderInviteView, renderReportView, renderSetupView } from "./views/standalone.ts";
+import { confirmSignOut, renderAuthorizeView, renderAuthView, renderInviteView, renderReportView, renderSetupView } from "./views/standalone.ts";
 import { renderMembersView, renderPageHistoryView, renderPagesView } from "./views/pages.ts";
 import { renderAdminView, renderSettingsView } from "./views/settings_admin.ts";
 
@@ -88,12 +88,14 @@ async function renderApp(): Promise<void> {
     return;
   }
 
+  const signOut = async () => {
+    await api.signOut();
+    cachedMe = null;
+    cachedOrgs = [];
+  };
+
   if (route.name === "authorize") {
-    renderAuthorizeView(appRoot, route.query, cachedMe, cachedOrgs, async () => {
-      await api.signOut();
-      cachedMe = null;
-      cachedOrgs = [];
-    });
+    renderAuthorizeView(appRoot, route.query, cachedMe, cachedOrgs, signOut);
     return;
   }
 
@@ -256,12 +258,7 @@ async function renderApp(): Promise<void> {
           type: "button",
           className: "btn btn-ghost btn-sm btn-icon",
           title: t("nav.signOut"),
-          onClick: async () => {
-            closeMobileDrawer();
-            await api.signOut();
-            cachedMe = null;
-            navigate("/sign-in", true);
-          },
+          onClick: () => confirmSignOut(signOut, () => navigate("/sign-in", true)),
         },
         icon("logout"),
       ),
@@ -335,7 +332,7 @@ async function renderApp(): Promise<void> {
 
 if (typeof document !== "undefined") {
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") {
+    if (ev.key === "Escape" && !document.querySelector("dialog.modal[open]")) {
       document.querySelector(".shell.is-drawer-open")?.classList.remove("is-drawer-open");
     }
   });

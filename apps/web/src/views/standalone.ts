@@ -1,5 +1,5 @@
 import { api, ApiClientError, type MeResponse, type OrganizationSummary } from "../api.ts";
-import { el, icon, languageSelect, selectBox, toast, type IconName } from "../dom.ts";
+import { el, finishAnimations, icon, languageSelect, openModal, selectBox, toast, type IconName } from "../dom.ts";
 import { t } from "../i18n.ts";
 import { navigate } from "../router.ts";
 
@@ -19,6 +19,58 @@ function standaloneTopbar(): HTMLElement {
     el("div", { className: "brand-mark" }, el("span", { className: "brand-dot" }), "Kiosk"),
     languageSelect("sm", "right"),
   );
+}
+
+function passwordInput(isNew: boolean): HTMLInputElement {
+  const input = el("input", { type: "password", name: "password", required: true });
+  input.autocomplete = isNew ? "new-password" : "current-password";
+  if (isNew) input.pattern = ".{8,}";
+  return input;
+}
+
+export function confirmSignOut(onSignOut: () => Promise<void>, onComplete: () => void): void {
+  const error = el("p", { className: "auth-error", role: "alert" });
+  let pending = false;
+  const cancel = el("button", {
+    type: "button", className: "btn btn-secondary", onClick: () => void close(),
+  }, t("common.cancel"));
+  cancel.autofocus = true;
+  const confirm = el("button", {
+    type: "button",
+    className: "btn btn-primary",
+    onClick: async () => {
+      if (pending) return;
+      pending = true;
+      cancel.disabled = true;
+      confirm.disabled = true;
+      confirm.setAttribute("aria-busy", "true");
+      confirm.textContent = t("auth.signingOut");
+      error.textContent = "";
+      try {
+        await onSignOut();
+      } catch {
+        error.textContent = t("auth.signOutFailed");
+        pending = false;
+        cancel.disabled = false;
+        confirm.disabled = false;
+        confirm.removeAttribute("aria-busy");
+        confirm.textContent = t("nav.signOut");
+        confirm.focus();
+        return;
+      }
+      await close();
+      onComplete();
+    },
+  }, t("nav.signOut"));
+  const content = el("div", { className: "form-stack" },
+    el("p", null, t("auth.signOutPrompt")),
+    error,
+    el("div", { className: "inline-bar auth-dialog-actions" }, cancel, confirm),
+  );
+  const close = openModal(t("nav.signOut"), content, {
+    animated: true,
+    canDismiss: () => !pending,
+  });
 }
 
 export async function renderAuthView(
@@ -41,7 +93,9 @@ export async function renderAuthView(
     container.replaceChildren();
     const nameInput = el("input", { type: "text", name: "name", required: true });
     const emailInput = el("input", { type: "email", name: "email", required: true });
-    const pwInput = el("input", { type: "password", name: "password", required: true });
+    const pwInput = passwordInput(isSignUp);
+    const submitLabel = t(isSignUp ? "auth.signUpBtn" : "auth.signInBtn");
+    const submit = el("button", { type: "submit", className: "btn btn-primary" }, submitLabel);
 
     const form = el(
       "form",
@@ -49,6 +103,10 @@ export async function renderAuthView(
         className: "form-stack",
         onSubmit: async (e) => {
           e.preventDefault();
+          if (submit.disabled) return;
+          submit.disabled = true;
+          submit.setAttribute("aria-busy", "true");
+          submit.textContent = t(isSignUp ? "auth.signingUp" : "auth.signingIn");
           try {
             if (isSignUp) {
               await api.signUp(nameInput.value, emailInput.value, pwInput.value);
@@ -56,16 +114,22 @@ export async function renderAuthView(
               await api.signIn(emailInput.value, pwInput.value);
             }
             await onSignedIn();
+            card.classList.add("is-closing");
+            await finishAnimations(card);
             finishPostAuthRedirect(callback);
           } catch (err) {
             toast(err instanceof ApiClientError ? err.message : t("auth.failed"), "error");
+            card.classList.remove("is-closing");
+            submit.disabled = false;
+            submit.removeAttribute("aria-busy");
+            submit.textContent = submitLabel;
           }
         },
       },
       isSignUp ? el("div", { className: "field" }, el("label", null, t("auth.name")), nameInput) : null,
       el("div", { className: "field" }, el("label", null, t("auth.email")), emailInput),
-      el("div", { className: "field" }, el("label", null, t("auth.password")), pwInput),
-      el("button", { type: "submit", className: "btn btn-primary" }, t(isSignUp ? "auth.signUpBtn" : "auth.signInBtn")),
+      el("div", { className: "field" }, el("label", null, t(isSignUp ? "auth.newPassword" : "auth.password")), pwInput),
+      submit,
     );
 
     const oauthButtons: HTMLElement[] = [];
@@ -87,7 +151,7 @@ export async function renderAuthView(
 
     const card = el(
       "section",
-      { className: "standalone-card" },
+      { className: "standalone-card auth-card" },
       standaloneTopbar(),
       el(
         "div",
@@ -105,6 +169,7 @@ export async function renderAuthView(
               type: "button",
               className: "btn btn-ghost btn-sm",
               onClick: () => {
+                if (submit.disabled) return;
                 isSignUp = !isSignUp;
                 draw();
               },
@@ -223,7 +288,7 @@ export async function renderSetupView(container: HTMLElement, onCompleted: () =>
 
   const adminNameIn = el("input", { type: "text", required: true });
   const adminEmailIn = el("input", { type: "email", required: true });
-  const adminPwIn = el("input", { type: "password", required: true });
+  const adminPwIn = passwordInput(true);
   const wsNameIn = el("input", { type: "text" });
   const snippetBox = el("div", { className: "form-stack" });
 
@@ -339,7 +404,7 @@ export async function renderSetupView(container: HTMLElement, onCompleted: () =>
       el("div", { className: "field" }, el("label", null, t("settings.workspaceName")), wsNameIn),
     ),
     el("div", { className: "field" }, el("label", null, t("auth.email")), adminEmailIn),
-    el("div", { className: "field" }, el("label", null, t("auth.password")), adminPwIn),
+    el("div", { className: "field" }, el("label", null, t("auth.newPassword")), adminPwIn),
     el("button", { type: "submit", className: "btn btn-primary" }, t("setup.completeBtn")),
     snippetBox,
   );
@@ -647,10 +712,11 @@ export function renderAuthorizeView(
         {
           type: "button",
           className: "btn btn-ghost btn-sm",
-          onClick: async () => {
-            await onSwitchAccount();
+          onClick: () => {
             const cb = `${window.location.pathname}${window.location.search}`;
-            navigate(`/sign-in?callback=${encodeURIComponent(cb)}`, true);
+            confirmSignOut(onSwitchAccount, () => {
+              navigate(`/sign-in?callback=${encodeURIComponent(cb)}`, true);
+            });
           },
         },
         t("authorize.switchAccount"),

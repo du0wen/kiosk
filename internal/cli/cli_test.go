@@ -497,3 +497,68 @@ func TestBrowserLoginAccessDenied(t *testing.T) {
 		t.Fatalf("expected cancellation/denied error, got %v", err)
 	}
 }
+
+func TestListOutput(t *testing.T) {
+	const cursor = "2026-11-30T12:00:00.123456Z"
+	const payload = `{"pages":[{"id":"abc123","title":"Release notes","visibility":"org","url":"https://example.test/v/abc123","rawUrl":"https://raw.example.test/p/abc123","viewCount":10}],"total":3,"nextCursor":"` + cursor + `"}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/pages" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+		}
+		if got := r.URL.Query().Get("cursor"); got != "" {
+			if got != cursor {
+				t.Errorf("cursor = %q, want %q", got, cursor)
+			}
+			_, _ = w.Write([]byte(`{"pages":[{"id":"def456","title":"Older page"}],"total":1,"nextCursor":null}`))
+			return
+		}
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+
+	opts := Options{HomeDir: t.TempDir(), WorkDir: t.TempDir(), Env: map[string]string{
+		"KIOSK_TOKEN": "test-token", "KIOSK_API_BASE": server.URL + "/api/v1",
+	}}
+	run := func(t *testing.T, args ...string) string {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		if code := RunWithEnv(args, opts, &out, &stderr); code != 0 {
+			t.Fatalf("exit %d: %s", code, &stderr)
+		}
+		return out.String()
+	}
+	t.Run("table", func(t *testing.T) {
+		out := run(t, "list")
+		for _, want := range []string{"ID", "TITLE", "VISIBILITY", "URL", "abc123", "Release notes", "org", "https://example.test/v/abc123", "Showing 1 of 3 pages", "Next cursor: " + cursor} {
+			if !strings.Contains(out, want) {
+				t.Errorf("missing %q in %q", want, out)
+			}
+		}
+		if strings.Contains(out, "raw.example.test") || strings.Contains(out, "viewCount") {
+			t.Errorf("unexpected API fields in %q", out)
+		}
+	})
+	t.Run("next page", func(t *testing.T) {
+		out := run(t, "list", "--cursor", cursor)
+		if !strings.Contains(out, "Older page") || strings.Contains(out, "Next cursor:") {
+			t.Fatalf("unexpected final page: %s", out)
+		}
+		out = run(t, "list", "--cursor", cursor, "--json")
+		if !strings.Contains(out, `"id": "def456"`) || !strings.Contains(out, `"nextCursor": null`) {
+			t.Fatalf("unexpected final JSON page: %s", out)
+		}
+	})
+	t.Run("json", func(t *testing.T) {
+		out := run(t, "list", "--json")
+		var res struct {
+			Pages []struct {
+				RawURL string
+			}
+			NextCursor string
+			Total      int
+		}
+		if err := json.Unmarshal([]byte(out), &res); err != nil || res.Total != 3 || res.NextCursor != cursor || len(res.Pages) != 1 || res.Pages[0].RawURL != "https://raw.example.test/p/abc123" {
+			t.Fatalf("unexpected JSON: %s (%v)", out, err)
+		}
+	})
+}
