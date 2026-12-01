@@ -287,6 +287,7 @@ export function createApiClient(baseUrl = "", fetchImpl: typeof fetch = fetch) {
       codeChallenge: string;
       codeChallengeMethod: string;
       scope: string;
+      resource?: string;
       organizationId?: string;
       decision: "approve" | "deny";
     }) => req<{ redirectUrl: string }>("POST", "/api/auth/oauth2/authorize", payload),

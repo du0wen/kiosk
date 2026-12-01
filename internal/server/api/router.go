@@ -30,6 +30,7 @@ func NewHandler(svc *service.Service) *Handler {
 
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	// Auth & OIDC
+	h.registerMCPOAuthRoutes(mux)
 	mux.HandleFunc("GET /api/auth/providers", h.handleAuthProviders)
 	mux.HandleFunc("POST /api/auth/sign-up", h.handleSignUp)
 	mux.HandleFunc("POST /api/auth/sign-in", h.handleSignIn)
@@ -277,6 +278,10 @@ func (h *Handler) handleOIDCAuthorize(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, service.BadRequest("PKCE code_challenge with S256 is required"))
 		return
 	}
+	h.redirectToConsent(w, r, r.URL.RawQuery)
+}
+
+func (h *Handler) redirectToConsent(w http.ResponseWriter, r *http.Request, consentQuery string) {
 	appOrigin := strings.TrimRight(h.svc.Config().AppOrigin, "/")
 	if _, cErr := h.svc.ResolveSessionCaller(r.Context(), auth.ReadSessionToken(r)); cErr != nil {
 		cb := r.URL.RequestURI()
@@ -284,8 +289,8 @@ func (h *Handler) handleOIDCAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	consentURL := appOrigin + "/authorize"
-	if r.URL.RawQuery != "" {
-		consentURL += "?" + r.URL.RawQuery
+	if consentQuery != "" {
+		consentURL += "?" + consentQuery
 	}
 	http.Redirect(w, r, consentURL, http.StatusFound)
 }
@@ -302,6 +307,7 @@ func (h *Handler) handleOIDCAuthorizeDecision(w http.ResponseWriter, r *http.Req
 		CodeChallenge       string `json:"codeChallenge"`
 		CodeChallengeMethod string `json:"codeChallengeMethod"`
 		Scope               string `json:"scope"`
+		Resource            string `json:"resource"`
 		OrganizationID      string `json:"organizationId"`
 		Decision            string `json:"decision"`
 	}
@@ -309,7 +315,22 @@ func (h *Handler) handleOIDCAuthorizeDecision(w http.ResponseWriter, r *http.Req
 		writeServiceError(w, err)
 		return
 	}
-	if strings.TrimSpace(body.ClientID) == "" || !auth.IsLoopbackRedirectURI(body.RedirectURI) {
+	var mcpScopes []string
+	if body.Resource != "" {
+		w.Header().Set("Cache-Control", "no-store")
+		mediaType := strings.TrimSpace(strings.SplitN(r.Header.Get("Content-Type"), ";", 2)[0])
+		appOrigin := strings.TrimRight(h.svc.Config().AppOrigin, "/")
+		if mediaType != "application/json" || r.Header.Get("Origin") != appOrigin {
+			writeServiceError(w, service.Forbidden("MCP consent requires a same-origin JSON request"))
+			return
+		}
+		var err error
+		mcpScopes, err = h.validateMCPAuthorization(body.Resource, body.ClientID, body.RedirectURI, body.CodeChallengeMethod, body.CodeChallenge, body.Scope)
+		if err != nil {
+			writeServiceError(w, service.BadRequest(err.Error()))
+			return
+		}
+	} else if strings.TrimSpace(body.ClientID) == "" || !auth.IsLoopbackRedirectURI(body.RedirectURI) {
 		writeServiceError(w, service.BadRequest("clientId and loopback redirectUri are required"))
 		return
 	}
@@ -328,16 +349,22 @@ func (h *Handler) handleOIDCAuthorizeDecision(w http.ResponseWriter, r *http.Req
 		target.RawQuery = tq.Encode()
 		writeJSON(w, http.StatusOK, map[string]any{"redirectUrl": target.String()})
 	case "approve":
-		code, mErr := h.svc.MintCLIAuthCode(
-			r.Context(),
-			caller,
-			body.OrganizationID,
-			body.ClientID,
-			body.RedirectURI,
-			body.CodeChallenge,
-			body.CodeChallengeMethod,
-			strings.Fields(body.Scope),
-		)
+		var code string
+		var mErr *service.Error
+		if body.Resource != "" {
+			code, mErr = h.svc.MintMCPAuthCode(r.Context(), caller, body.OrganizationID, body.ClientID, body.RedirectURI, body.CodeChallenge, mcpScopes)
+		} else {
+			code, mErr = h.svc.MintCLIAuthCode(
+				r.Context(),
+				caller,
+				body.OrganizationID,
+				body.ClientID,
+				body.RedirectURI,
+				body.CodeChallenge,
+				body.CodeChallengeMethod,
+				strings.Fields(body.Scope),
+			)
+		}
 		if mErr != nil {
 			writeServiceError(w, mErr)
 			return

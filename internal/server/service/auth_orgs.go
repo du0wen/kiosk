@@ -243,15 +243,25 @@ func (s *Service) ResolveSessionCaller(ctx context.Context, rawSessionToken stri
 }
 
 func (s *Service) ResolveCaller(ctx context.Context, bearerToken, rawSessionToken, requiredScope string) (*auth.Caller, *Error) {
+	return s.resolveCaller(ctx, bearerToken, rawSessionToken, requiredScope, false)
+}
+
+func (s *Service) resolveCaller(ctx context.Context, bearerToken, rawSessionToken, requiredScope string, allowMCP bool) (*auth.Caller, *Error) {
 	_, q, cfg, errDB := s.dbState()
 	if errDB != nil {
 		return nil, errDB
 	}
 	if bearerToken != "" {
-		if !auth.IsSupportedAPIToken(bearerToken) {
+		var tokenHash string
+		switch {
+		case auth.IsSupportedAPIToken(bearerToken):
+			tokenHash = auth.HashToken(bearerToken)
+		case allowMCP && strings.HasPrefix(bearerToken, mcpAccessTokenPrefix):
+			tokenHash = s.mcpAccessTokenHash(bearerToken)
+		default:
 			return nil, Unauthorized("Invalid Bearer token")
 		}
-		tok, err := q.GetValidAPITokenByHash(ctx, auth.HashToken(bearerToken))
+		tok, err := q.GetValidAPITokenByHash(ctx, tokenHash)
 		if err != nil {
 			return nil, Unauthorized("Invalid or revoked token")
 		}
@@ -292,25 +302,29 @@ func (s *Service) ResolveCaller(ctx context.Context, bearerToken, rawSessionToke
 }
 
 func (s *Service) MintCLIAuthCode(ctx context.Context, caller *auth.Caller, organizationID, clientID, redirectURI, challenge, method string, scopes []string) (string, *Error) {
-	_, q, _, errDB := s.dbState()
-	if errDB != nil {
-		return "", errDB
-	}
 	if clientID == "" || !auth.IsLoopbackRedirectURI(redirectURI) {
 		return "", BadRequest("redirect_uri must be an http loopback URL")
 	}
 	if method != "S256" || challenge == "" {
 		return "", BadRequest("PKCE code_challenge with S256 is required")
 	}
+	if len(scopes) == 0 {
+		scopes = []string{"openid"}
+	}
+	return s.mintAuthCode(ctx, caller, organizationID, clientID, redirectURI, challenge, "kcode_", scopes)
+}
+
+func (s *Service) mintAuthCode(ctx context.Context, caller *auth.Caller, organizationID, clientID, redirectURI, challenge, prefix string, scopes []string) (string, *Error) {
+	_, q, _, errDB := s.dbState()
+	if errDB != nil {
+		return "", errDB
+	}
 	oid, _, rErr := s.requireOrgRole(ctx, caller, organizationID)
 	if rErr != nil {
 		return "", rErr
 	}
 	uid, _ := db.ParseUUID(caller.UserID)
-	tok := auth.GenerateRandomOpaqueToken("kcode_")
-	if len(scopes) == 0 {
-		scopes = []string{"openid"}
-	}
+	tok := auth.GenerateRandomOpaqueToken(prefix)
 	_, err := q.CreateOIDCAuthCode(ctx, sqlc.CreateOIDCAuthCodeParams{
 		ID:                  db.NewPGUUIDv7(),
 		CodeHash:            tok.Hash,
@@ -333,6 +347,9 @@ func (s *Service) ExchangeCLIOIDCToken(ctx context.Context, code, clientID, redi
 	_, q, _, errDB := s.dbState()
 	if errDB != nil {
 		return "", 0, errDB
+	}
+	if strings.HasPrefix(code, mcpAuthCodePrefix) {
+		return "", 0, Unauthorized("Invalid or expired authorization code")
 	}
 	row, err := q.ConsumeOIDCAuthCode(ctx, auth.HashToken(code))
 	if err != nil {

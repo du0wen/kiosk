@@ -28,7 +28,7 @@ func NewHandler(svc *service.Service, authFn Authenticator) *Handler {
 			if bearer == "" {
 				return nil, service.Unauthorized("Missing Bearer token")
 			}
-			return svc.ResolveCaller(r.Context(), bearer, "", scope)
+			return svc.ResolveMCPCaller(r.Context(), bearer, scope)
 		}
 	}
 	return &Handler{svc: svc, auth: authFn}
@@ -101,7 +101,13 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	caller, authErr := h.auth(r, "")
 	if authErr != nil {
 		if authErr.Status == http.StatusUnauthorized {
-			w.Header().Set("WWW-Authenticate", "Bearer")
+			metadata := strings.TrimSuffix(h.svc.MCPResourceURL(), "/mcp") + "/.well-known/oauth-protected-resource/mcp"
+			challenge := `Bearer resource_metadata="` + metadata + `"`
+			if r.Header.Get("Authorization") != "" {
+				challenge += `, error="invalid_token"`
+			}
+			w.Header().Set("WWW-Authenticate", challenge)
+			w.Header().Set("Cache-Control", "no-store")
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnauthorized)
 			_ = json.NewEncoder(w).Encode(map[string]string{

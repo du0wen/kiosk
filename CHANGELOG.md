@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-01
+
+### Added
+- Added browser OAuth authorization for remote MCP clients, with workspace selection and scoped tokens bound to `APP_ORIGIN/mcp`.
+
 ## [3.0.0] - 2026-11-30
 
 ### Added

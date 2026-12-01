@@ -66,7 +66,7 @@ async function renderApp(): Promise<void> {
     if (state === "ok") {
       const cb = route.query.get("callback");
       if (cb && cb.startsWith("/")) {
-        if (cb.startsWith("/api/") || cb.startsWith("/serve-auth") || cb.startsWith("/v/")) {
+        if (cb.startsWith("/api/") || cb.startsWith("/oauth/mcp/authorize?") || cb.startsWith("/serve-auth") || cb.startsWith("/v/")) {
           window.location.assign(cb);
         } else {
           navigate(cb, true);

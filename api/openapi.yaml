@@ -237,7 +237,7 @@ paths:
     post:
       tags: [auth]
       operationId: decideOidcAuthorization
-      summary: Approve or deny a CLI OIDC authorization request for a selected organization
+      summary: Approve or deny CLI or MCP authorization for a selected organization
       security:
         - SessionCookie: []
       requestBody:
@@ -248,7 +248,7 @@ paths:
               $ref: "#/components/schemas/OidcAuthorizeDecisionRequest"
       responses:
         "200":
-          description: Loopback redirect URL carrying authorization code or access_denied error
+          description: Validated client redirect URL carrying an authorization code or access_denied error
           content:
             application/json:
               schema:
@@ -2322,6 +2322,10 @@ components:
           enum: [S256]
         scope:
           type: string
+        resource:
+          type: string
+          format: uri
+          description: Canonical MCP resource URL for an MCP OAuth consent decision.
         organizationId:
           type: string
           format: uuid

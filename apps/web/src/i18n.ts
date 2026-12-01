@@ -48,6 +48,10 @@ const zhMessages = {
   "auth.failed": "账号或密码验证失败",
 
   "authorize.title": "授权 Kiosk CLI 访问",
+  "authorize.mcpTitle": "授权 Kiosk MCP 访问",
+  "authorize.mcpApproveBtn": "授权访问",
+  "authorize.mcpSubtitle": "{client} 请求通过 MCP 访问你选择的 Kiosk 工作区。",
+  "authorize.mcpTokenNotice": "MCP 令牌有效期为 24 小时，可在工作区设置的 API 令牌页面撤销。",
   "authorize.subtitle": "命令行工具 {client} 正在请求访问您选择的 Kiosk 工作区。",
   "authorize.signedInAs": "当前登录账号",
   "authorize.switchAccount": "切换账号",
@@ -423,6 +427,10 @@ const enMessages: Record<MessageKey, string> = {
   "auth.failed": "Authentication failed",
 
   "authorize.title": "Authorize Kiosk CLI",
+  "authorize.mcpTitle": "Authorize Kiosk MCP",
+  "authorize.mcpApproveBtn": "Authorize Kiosk MCP",
+  "authorize.mcpSubtitle": "{client} requests MCP access to the Kiosk workspace you select.",
+  "authorize.mcpTokenNotice": "The MCP token expires after 24 hours. You can revoke it under Workspace Settings → API Tokens.",
   "authorize.subtitle": "{client} is requesting access to a Kiosk workspace on your behalf.",
   "authorize.signedInAs": "Signed in as",
   "authorize.switchAccount": "Switch account",

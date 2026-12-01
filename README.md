@@ -103,7 +103,9 @@ After signing in, run `kiosk install-skill` from the project where the agent wor
 
 ### 4. Connect via MCP
 
-Configure your coding agent (`Claude Desktop`, `Claude Code`, `Cursor`, `Codex`) against `POST /mcp`:
+Add `https://app.kioskai.dev/mcp` as a remote MCP server in a client that supports OAuth. When prompted, sign in from your browser, choose one workspace, and approve the requested permissions.
+
+For clients that use a manually configured token, create an API token in the target workspace and add it as a Bearer header:
 
 ```json
 {

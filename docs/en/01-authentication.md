@@ -44,6 +44,10 @@ Every API token is bound to exactly one organization, so the CLI stores one prof
 
 `.kiosk/pages.json` records the `orgId` and `orgSlug` for each published file. Re-running `kiosk publish` on that file updates the page in its original organization, using that organization's profile even if another organization is active. If `--org`, `KIOSK_ORG`, or `KIOSK_TOKEN` points at a different organization, the command fails; add `--new` to create a separate page there.
 
+## MCP browser authorization
+
+OAuth-capable MCP clients can connect to `APP_ORIGIN/mcp` and open Kiosk in the browser. Sign in, select one workspace, and approve the requested scopes. The resulting token is valid for 24 hours and only for that MCP resource and workspace. Reconnect through the browser after it expires. You can revoke the token in Workspace Settings → API Tokens. Existing workspace API tokens still work as Bearer credentials for MCP.
+
 ## Token scopes and roles
 
 | Scope | Access |

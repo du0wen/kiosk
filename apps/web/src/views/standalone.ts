@@ -5,7 +5,7 @@ import { navigate } from "../router.ts";
 
 function finishPostAuthRedirect(callback: string): void {
   const target = callback && callback.startsWith("/") ? callback : "/pages";
-  if (target.startsWith("/api/") || target.startsWith("/serve-auth") || target.startsWith("/v/")) {
+  if (target.startsWith("/api/") || target.startsWith("/oauth/mcp/authorize?") || target.startsWith("/serve-auth") || target.startsWith("/v/")) {
     window.location.assign(target);
     return;
   }
@@ -553,6 +553,7 @@ export function renderAuthorizeView(
   const codeChallenge = (query.get("code_challenge") || "").trim();
   const codeChallengeMethod = (query.get("code_challenge_method") || "").trim();
   const scope = (query.get("scope") || "openid").trim();
+  const resource = query.get("resource") ?? undefined;
 
   const isValidRequest =
     clientId !== "" &&
@@ -577,7 +578,14 @@ export function renderAuthorizeView(
     return;
   }
 
-  const clientName = formatClientDisplayName(clientId);
+  let clientName = formatClientDisplayName(clientId);
+  if (resource) {
+    try {
+      clientName = new URL(redirectUri).hostname;
+    } catch {
+      clientName = redirectUri;
+    }
+  }
   const defaultOrgId = orgs.find((o) => o.isActive)?.id ?? me.organization?.id ?? orgs[0]?.id ?? "";
   let selectedOrgId = defaultOrgId;
   let busy = false;
@@ -596,6 +604,7 @@ export function renderAuthorizeView(
     },
   );
 
+  const requestedScopes = scope.split(/\s+/);
   const permissions: Array<{ iconName: IconName; title: string; desc: string; scope: string }> = [
     {
       iconName: "user",
@@ -623,6 +632,7 @@ export function renderAuthorizeView(
     },
   ];
 
+  const approveLabel = t(resource ? "authorize.mcpApproveBtn" : "authorize.approveBtn");
   const approveBtn = el(
     "button",
     {
@@ -631,7 +641,7 @@ export function renderAuthorizeView(
       disabled: orgs.length === 0,
       onClick: () => void submitDecision("approve"),
     },
-    t("authorize.approveBtn"),
+    approveLabel,
   );
 
   const denyBtn = el(
@@ -664,6 +674,7 @@ export function renderAuthorizeView(
         codeChallenge,
         codeChallengeMethod,
         scope,
+        resource,
         organizationId: decision === "approve" ? selectedOrgId : undefined,
         decision,
       });
@@ -672,7 +683,7 @@ export function renderAuthorizeView(
       busy = false;
       approveBtn.disabled = orgs.length === 0;
       denyBtn.disabled = false;
-      approveBtn.textContent = t("authorize.approveBtn");
+      approveBtn.textContent = approveLabel;
       toast(err instanceof ApiClientError ? err.message : t("authorize.failed"), "error");
     }
   }
@@ -691,8 +702,8 @@ export function renderAuthorizeView(
         el("span", { className: "consent-connector" }),
         el("span", { className: "consent-app-tile consent-app-tile-kiosk" }, el("span", { className: "brand-dot" })),
       ),
-      el("h1", null, t("authorize.title")),
-      el("p", null, t("authorize.subtitle", { client: clientName })),
+      el("h1", null, t(resource ? "authorize.mcpTitle" : "authorize.title")),
+      el("p", null, t(resource ? "authorize.mcpSubtitle" : "authorize.subtitle", { client: clientName })),
     ),
     el(
       "div",
@@ -738,7 +749,7 @@ export function renderAuthorizeView(
       el(
         "ul",
         { className: "consent-perm-list" },
-        ...permissions.map((perm) =>
+        ...permissions.filter((perm) => !resource || requestedScopes.includes(perm.scope)).map((perm) =>
           el(
             "li",
             { className: "consent-perm-row" },
@@ -761,7 +772,7 @@ export function renderAuthorizeView(
     el(
       "div",
       { className: "consent-meta" },
-      el("div", { className: "consent-meta-row" }, icon("lock"), el("span", null, t("authorize.tokenNotice"))),
+      el("div", { className: "consent-meta-row" }, icon("lock"), el("span", null, t(resource ? "authorize.mcpTokenNotice" : "authorize.tokenNotice"))),
       el("div", { className: "consent-meta-row" }, icon("external"), el("span", { className: "consent-meta-uri" }, t("authorize.redirectNotice", { uri: redirectUri }))),
     ),
     el("div", { className: "consent-actions" }, denyBtn, approveBtn),

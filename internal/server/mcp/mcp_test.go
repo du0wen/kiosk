@@ -57,3 +57,15 @@ func TestMCPHostGuardAndProtocol(t *testing.T) {
 		t.Fatalf("expected 6 MCP tools, got %d", len(resp.Result.Tools))
 	}
 }
+
+func TestMCPAuthorizationChallenge(t *testing.T) {
+	svc := service.New(&config.RuntimeConfig{AppOrigin: "https://app.example.test"}, nil)
+	h := mcp.NewHandler(svc, nil)
+	req := httptest.NewRequest(http.MethodPost, "https://app.example.test/mcp", nil)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	want := `Bearer resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/mcp"`
+	if rec.Code != http.StatusUnauthorized || rec.Header().Get("WWW-Authenticate") != want {
+		t.Fatalf("status=%d challenge=%q", rec.Code, rec.Header().Get("WWW-Authenticate"))
+	}
+}

@@ -45,3 +45,9 @@ These endpoints use protocols outside the REST OpenAPI specification.
 | `GET /p/{id}` | `internal/server/serving` | Serves raw HTML on `SERVE_ORIGIN` without cookies and with a strict CSP that blocks outbound network requests. |
 | `GET /v/{id}` | `internal/server/serving` | Serves the built-in branded HTML viewer on `APP_ORIGIN`. |
 | `POST /mcp` | `internal/server/mcp` | Accepts stateless Streamable HTTP JSON-RPC 2.0 requests on `APP_ORIGIN`. Authenticate with an `Authorization: Bearer kiosk_api_…` header. MCP operations use the shared `service/` layer. |
+
+### MCP OAuth discovery
+
+`GET /.well-known/oauth-protected-resource/mcp` advertises `APP_ORIGIN/mcp` and its authorization server. The OAuth discovery document at `GET /.well-known/oauth-authorization-server` advertises public client registration, the authorization endpoint, and the token endpoint under `/oauth/mcp/`. The token exchange uses form-encoded authorization code requests with PKCE S256 and an exact `resource` URL. These discovery and OAuth responses follow their protocol formats.
+
+For self-hosting, set `APP_ORIGIN` to the HTTPS URL clients should use. Both the MCP resource and OAuth issuer use this origin. A separate OAuth host or MCP host alias is not configurable, and the raw serving origin does not expose MCP. Clients that use static credentials can continue to send a workspace API token.

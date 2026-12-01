@@ -41,3 +41,9 @@
 | `GET /p/{id}` | `internal/server/serving` | 挂载于 `SERVE_ORIGIN`，返回裸 HTML，强制 0 Cookie 与禁止外联的严格 CSP |
 | `GET /v/{id}` | `internal/server/serving` | 挂载于 `APP_ORIGIN`，返回内置轻量品牌预览外壳 HTML |
 | `POST /mcp` | `internal/server/mcp` | 无状态 Streamable HTTP JSON-RPC 2.0，复用 `kiosk_api_` Bearer Token 与 `service/` 用例层 |
+
+### MCP OAuth 发现与域名
+
+`GET /.well-known/oauth-protected-resource/mcp` 声明 `APP_ORIGIN/mcp` 及其授权服务器。`GET /.well-known/oauth-authorization-server` 提供客户端动态注册、授权和令牌端点，位于 `/oauth/mcp/` 下。兑换令牌使用表单编码的授权码请求、PKCE S256 和精确匹配的 `resource` URL。发现及 OAuth 响应遵循各自的协议格式。
+
+自托管时将 `APP_ORIGIN` 配为客户端使用的 HTTPS 地址。MCP 资源和 OAuth 签发方都使用该域名；目前没有独立 OAuth 域名或 MCP 域名别名配置，原始页面域名也不开放 MCP。使用静态凭据的客户端仍可发送工作区 API 令牌。

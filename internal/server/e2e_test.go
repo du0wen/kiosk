@@ -332,6 +332,8 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 		t.Fatalf("unexpected MCP response: status=%d body=%+v", mcpResp.StatusCode, mcpOut)
 	}
 
+	t.Run("MCP OAuth", func(t *testing.T) { testMCPOAuth(t, appOrigin, reg.ActiveOrganizationID, sessClient.HTTPClient) })
+
 	// 7. Black-box regression with v1 Rust CLI binary (when KIOSK_V1_RUST_CLI is configured)
 	rustCLI := os.Getenv("KIOSK_V1_RUST_CLI")
 	if _, statErr := os.Stat(rustCLI); rustCLI != "" && statErr == nil {
