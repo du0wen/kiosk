@@ -36,11 +36,11 @@ Every API token is bound to exactly one organization, so the CLI stores one prof
 - `kiosk login` adds or refreshes the profile for the organization chosen on the consent page and makes it active. Profiles for other organizations are kept.
 - `kiosk use [org]` shows or switches the active organization. `org` can be a slug, name, or ID.
 - `--org <org>` (on any command) or `KIOSK_ORG` selects a profile for one command without changing the active organization.
-- `kiosk orgs` lists every organization the user belongs to and marks each one with `loggedIn` (a local profile exists) and `current` (the organization this command acts as).
+- `kiosk orgs` lists every organization the user belongs to in a table (`*` marks the active organization and `STATUS` shows `logged in` / `not logged in`); pass `--json` for machine-readable output.
 - `kiosk logout` removes the active profile; `--org <org>` removes a specific one and `--all` removes every profile.
 - Token precedence: `KIOSK_TOKEN` > `--org` > `KIOSK_ORG` > `activeOrg`. Combining `KIOSK_TOKEN` with `--org` is an error.
 
-`kiosk list` displays page IDs, titles, visibility, and links for the selected workspace. Use `kiosk list --json` for the previous JSON format in scripts. To fetch the next page, pass the displayed cursor to `kiosk list --cursor "<cursor>"`. Scripts can combine `--cursor` with `--json` and stop when `nextCursor` is `null`.
+`kiosk list` displays page IDs, titles, visibility, and links for the selected workspace. Use `kiosk list --json` for the previous JSON format in scripts. To fetch the next page, pass the displayed cursor to `kiosk list --cursor "<cursor>"`. Scripts can combine `--cursor` with `--json` and stop when `nextCursor` is `null`. Similarly, `kiosk whoami`, `kiosk templates`, and `kiosk template <slug>` print human-readable output by default and accept `--json` for scripts (`kiosk template <slug> --raw` prints only the Markdown guidelines).
 
 `.kiosk/pages.json` records the `orgId` and `orgSlug` for each published file. Re-running `kiosk publish` on that file updates the page in its original organization, using that organization's profile even if another organization is active. If `--org`, `KIOSK_ORG`, or `KIOSK_TOKEN` points at a different organization, the command fails; add `--new` to create a separate page there.
 

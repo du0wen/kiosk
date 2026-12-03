@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-03
+
+### Changed
+- **Breaking:** `kiosk whoami`, `kiosk orgs`, `kiosk templates`, and `kiosk template <slug>` now print formatted human-readable output by default instead of raw API JSON; pass `--json` to any of these commands for the previous JSON output in scripts.
+
+### Added
+- Built-in 4 curated Markdown starter style guides (`exec-report`, `kpi-dashboard`, `architecture-rfc`, `slide-deck`) embedded in `kioskd` for one-click import.
+
 ## [4.0.0] - 2026-12-03
 
 ### Added

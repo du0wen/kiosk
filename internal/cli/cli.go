@@ -55,6 +55,16 @@ func writePrettyJSON(w io.Writer, v any) error {
 	return err
 }
 
+func sanitizeTableCell(s string) string {
+	mapped := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(mapped), " ")
+}
+
 type usageError struct{ err error }
 
 func (u usageError) Error() string { return u.err.Error() }
@@ -252,7 +262,8 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 	})
 
 	// whoami
-	rootCmd.AddCommand(&cobra.Command{
+	var whoamiJSON bool
+	whoamiCmd := &cobra.Command{
 		Use:   "whoami",
 		Short: "Show the authenticated account and organization",
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -264,12 +275,63 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			if err != nil {
 				return err
 			}
-			return writePrettyJSON(stdout, me)
+			if whoamiJSON {
+				return writePrettyJSON(stdout, me)
+			}
+			userText := "(unknown)"
+			if me.User != nil {
+				name := sanitizeTableCell(me.User.Name)
+				email := sanitizeTableCell(me.User.Email)
+				switch {
+				case name != "" && email != "":
+					userText = fmt.Sprintf("%s <%s>", name, email)
+				case email != "":
+					userText = email
+				case name != "":
+					userText = name
+				}
+			}
+			table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+			if _, err := fmt.Fprintf(table, "User:\t%s\n", userText); err != nil {
+				return err
+			}
+			if me.Organization != nil {
+				orgName := sanitizeTableCell(me.Organization.Name)
+				orgSlug := sanitizeTableCell(me.Organization.Slug)
+				orgText := ""
+				switch {
+				case orgName != "" && orgSlug != "":
+					orgText = fmt.Sprintf("%s (%s)", orgName, orgSlug)
+				case orgName != "":
+					orgText = orgName
+				case orgSlug != "":
+					orgText = orgSlug
+				}
+				if orgText != "" {
+					if _, err := fmt.Fprintf(table, "Organization:\t%s\n", orgText); err != nil {
+						return err
+					}
+				}
+			}
+			if role := sanitizeTableCell(me.Role); role != "" {
+				if _, err := fmt.Fprintf(table, "Role:\t%s\n", role); err != nil {
+					return err
+				}
+			}
+			if me.IsSystemAdmin {
+				if _, err := fmt.Fprintln(table, "System Admin:\tyes"); err != nil {
+					return err
+				}
+			}
+			return table.Flush()
 		},
-	})
+	}
+	whoamiCmd.Flags().BoolVar(&whoamiJSON, "json", false, "Output account info as JSON")
+	rootCmd.AddCommand(whoamiCmd)
 
 	// orgs
-	rootCmd.AddCommand(&cobra.Command{
+	var orgsJSON bool
+	orgsCmd := &cobra.Command{
 		Use:   "orgs",
 		Short: "List organizations you belong to",
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -295,9 +357,35 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 				_, _, loggedIn := cfg.FindProfileByOrgID(o.ID)
 				entries = append(entries, orgEntry{OrganizationSummary: o, LoggedIn: loggedIn, Current: o.ID == creds.OrgID})
 			}
-			return writePrettyJSON(stdout, map[string]any{"organizations": entries})
+			if orgsJSON {
+				return writePrettyJSON(stdout, map[string]any{"organizations": entries})
+			}
+			if len(entries) == 0 {
+				_, err := fmt.Fprintln(stdout, "No organizations found.")
+				return err
+			}
+			table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+			if _, err := fmt.Fprintln(table, "CURRENT\tSLUG\tNAME\tROLE\tSTATUS"); err != nil {
+				return err
+			}
+			for _, o := range entries {
+				cur := ""
+				if o.Current {
+					cur = "*"
+				}
+				status := "not logged in"
+				if o.LoggedIn {
+					status = "logged in"
+				}
+				if _, err := fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\n", cur, sanitizeTableCell(o.Slug), sanitizeTableCell(o.Name), sanitizeTableCell(o.Role), status); err != nil {
+					return err
+				}
+			}
+			return table.Flush()
 		},
-	})
+	}
+	orgsCmd.Flags().BoolVar(&orgsJSON, "json", false, "Output organization list as JSON")
+	rootCmd.AddCommand(orgsCmd)
 
 	// publish
 	var pubID, pubTitle string
@@ -482,12 +570,7 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			for _, page := range res.Pages {
 				title := ""
 				if page.Title != nil {
-					title = strings.TrimSpace(strings.Map(func(r rune) rune {
-						if unicode.IsControl(r) || unicode.IsSpace(r) {
-							return ' '
-						}
-						return r
-					}, *page.Title))
+					title = sanitizeTableCell(*page.Title)
 				}
 				if title == "" {
 					title = "(untitled)"
@@ -573,6 +656,7 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 
 	// templates
 	var tplCategory string
+	var templatesJSON bool
 	templatesCmd := &cobra.Command{
 		Use:   "templates",
 		Short: "List style guideline templates for the active organization",
@@ -585,20 +669,58 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			if err != nil {
 				return err
 			}
-			return writePrettyJSON(stdout, map[string]any{"templates": list})
+			if templatesJSON {
+				return writePrettyJSON(stdout, map[string]any{"templates": list})
+			}
+			if len(list) == 0 {
+				_, err := fmt.Fprintln(stdout, "No templates found.")
+				return err
+			}
+			table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+			if _, err := fmt.Fprintln(table, "SLUG\tNAME\tCATEGORY\tVERSION\tDEFAULT\tDESCRIPTION"); err != nil {
+				return err
+			}
+			for _, tpl := range list {
+				name := sanitizeTableCell(tpl.Name)
+				if name == "" {
+					name = "-"
+				}
+				category := sanitizeTableCell(tpl.Category)
+				if category == "" {
+					category = "-"
+				}
+				def := ""
+				if tpl.IsDefault {
+					def = "yes"
+				}
+				desc := "-"
+				if tpl.Description != nil {
+					if clean := sanitizeTableCell(*tpl.Description); clean != "" {
+						desc = clean
+					}
+				}
+				if _, err := fmt.Fprintf(table, "%s\t%s\t%s\tv%d\t%s\t%s\n", sanitizeTableCell(tpl.Slug), name, category, tpl.Version, def, desc); err != nil {
+					return err
+				}
+			}
+			return table.Flush()
 		},
 	}
 	templatesCmd.Flags().StringVar(&tplCategory, "category", "", "Filter by category")
+	templatesCmd.Flags().BoolVar(&templatesJSON, "json", false, "Output template list as JSON")
 	rootCmd.AddCommand(templatesCmd)
 
 	// template
 	var tplVer int
-	var tplRawOnly bool
+	var tplRawOnly, tplJSON bool
 	templateCmd := &cobra.Command{
 		Use:   "template <slug>",
 		Short: "Fetch a Markdown style guideline template by slug (and optional version)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, cArgs []string) error {
+			if tplRawOnly && tplJSON {
+				return usageError{err: errors.New("cannot combine --raw and --json")}
+			}
 			sdk, _, err := requireClient()
 			if err != nil {
 				return err
@@ -615,11 +737,56 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 				}
 				return nil
 			}
-			return writePrettyJSON(stdout, tpl)
+			if tplJSON {
+				return writePrettyJSON(stdout, tpl)
+			}
+			table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+			if name := sanitizeTableCell(tpl.Name); name != "" {
+				if _, err := fmt.Fprintf(table, "Name:\t%s\n", name); err != nil {
+					return err
+				}
+			}
+			if _, err := fmt.Fprintf(table, "Slug:\t%s\n", sanitizeTableCell(tpl.Slug)); err != nil {
+				return err
+			}
+			if cat := sanitizeTableCell(tpl.Category); cat != "" {
+				if _, err := fmt.Fprintf(table, "Category:\t%s\n", cat); err != nil {
+					return err
+				}
+			}
+			if _, err := fmt.Fprintf(table, "Version:\tv%d\n", tpl.Version); err != nil {
+				return err
+			}
+			def := "no"
+			if tpl.IsDefault {
+				def = "yes"
+			}
+			if _, err := fmt.Fprintf(table, "Default:\t%s\n", def); err != nil {
+				return err
+			}
+			if tpl.Description != nil {
+				if desc := sanitizeTableCell(*tpl.Description); desc != "" {
+					if _, err := fmt.Fprintf(table, "Description:\t%s\n", desc); err != nil {
+						return err
+					}
+				}
+			}
+			if err := table.Flush(); err != nil {
+				return err
+			}
+			guidelines := "(no guidelines)"
+			if tpl.PromptGuidelines != nil {
+				if trimmed := strings.TrimRight(*tpl.PromptGuidelines, "\n"); trimmed != "" {
+					guidelines = trimmed
+				}
+			}
+			_, err = fmt.Fprintf(stdout, "\n%s\n", guidelines)
+			return err
 		},
 	}
 	templateCmd.Flags().IntVar(&tplVer, "version", 0, "Specific template version")
 	templateCmd.Flags().BoolVar(&tplRawOnly, "raw", false, "Print only the Markdown style guidelines")
+	templateCmd.Flags().BoolVar(&tplJSON, "json", false, "Output template details as JSON")
 	rootCmd.AddCommand(templateCmd)
 
 	rootCmd.SetArgs(args)

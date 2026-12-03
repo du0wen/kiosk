@@ -196,8 +196,14 @@ func TestMultiOrgProfiles(t *testing.T) {
 		t.Fatal("use Acme did not switch active org")
 	}
 
-	// orgs annotates local login state and the current org.
-	out, _ := mustRun("orgs")
+	// orgs prints a human-readable table by default and JSON with --json.
+	tableOut, _ := mustRun("orgs")
+	for _, want := range []string{"CURRENT", "SLUG", "NAME", "ROLE", "STATUS", "*", "acme", "beta", "gamma", "logged in", "not logged in"} {
+		if !strings.Contains(tableOut, want) {
+			t.Fatalf("orgs table missing %q in %q", want, tableOut)
+		}
+	}
+	out, _ := mustRun("orgs", "--json")
 	var orgsObj struct {
 		Organizations []struct {
 			Slug     string `json:"slug"`
@@ -399,8 +405,15 @@ func TestCLICommandsEndToEndMock(t *testing.T) {
 		t.Fatalf("login failed (%d): %s", code, errS)
 	}
 
-	// orgs lists all organizations the user belongs to
-	code, orgsOut, orgsErr := execCLI("orgs")
+	// orgs lists all organizations the user belongs to (table by default, JSON with --json)
+	code, orgsTableOut, orgsTableErr := execCLI("orgs")
+	if code != 0 {
+		t.Fatalf("orgs failed (%d): %s", code, orgsTableErr)
+	}
+	if !strings.Contains(orgsTableOut, "acme") || !strings.Contains(orgsTableOut, "beta") {
+		t.Fatalf("unexpected orgs table output: %q", orgsTableOut)
+	}
+	code, orgsOut, orgsErr := execCLI("orgs", "--json")
 	if code != 0 {
 		t.Fatalf("orgs failed (%d): %s", code, orgsErr)
 	}
@@ -571,6 +584,279 @@ func TestListOutput(t *testing.T) {
 			Total      int
 		}
 		if err := json.Unmarshal([]byte(out), &res); err != nil || res.Total != 3 || res.NextCursor != cursor || len(res.Pages) != 1 || res.Pages[0].RawURL != "https://raw.example.test/p/abc123" {
+			t.Fatalf("unexpected JSON: %s (%v)", out, err)
+		}
+	})
+}
+
+func TestTemplatesOutput(t *testing.T) {
+	const tplUUID = "01936c00-0000-7000-8000-000000000009"
+	const payload = `{"templates":[{"id":"` + tplUUID + `","slug":"exec-report","name":"Exec","category":"report","description":"Quarterly\n  board   summary","promptGuidelines":"# Exec Style\nUse clean cards.","version":1,"isDefault":true,"updatedAt":"2026-11-29T00:00:00Z"},{"id":"01936c00-0000-7000-8000-000000000010","slug":"minimal-note","name":"Minimal","category":"note","description":null,"promptGuidelines":"# Minimal","version":2,"isDefault":false,"updatedAt":"2026-11-30T00:00:00Z"}]}`
+	empty := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/templates" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if empty {
+			_, _ = w.Write([]byte(`{"templates":[]}`))
+			return
+		}
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+
+	opts := Options{HomeDir: t.TempDir(), WorkDir: t.TempDir(), Env: map[string]string{
+		"KIOSK_TOKEN": "test-token", "KIOSK_API_BASE": server.URL + "/api/v1",
+	}}
+	run := func(t *testing.T, args ...string) string {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		if code := RunWithEnv(args, opts, &out, &stderr); code != 0 {
+			t.Fatalf("exit %d: %s", code, &stderr)
+		}
+		return out.String()
+	}
+
+	t.Run("table", func(t *testing.T) {
+		out := run(t, "templates")
+		for _, want := range []string{"SLUG", "NAME", "CATEGORY", "VERSION", "DEFAULT", "DESCRIPTION", "exec-report", "Exec", "report", "v1", "yes", "Quarterly board summary", "minimal-note", "Minimal", "note", "v2"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("missing %q in %q", want, out)
+			}
+		}
+		for _, unwanted := range []string{"promptGuidelines", "updatedAt", tplUUID, "# Exec Style", "Use clean cards."} {
+			if strings.Contains(out, unwanted) {
+				t.Errorf("unexpected raw field/value %q in %q", unwanted, out)
+			}
+		}
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		empty = true
+		defer func() { empty = false }()
+		out := run(t, "templates")
+		if strings.TrimSpace(out) != "No templates found." {
+			t.Fatalf("unexpected empty output: %q", out)
+		}
+	})
+
+	t.Run("json", func(t *testing.T) {
+		out := run(t, "templates", "--json")
+		var res struct {
+			Templates []struct {
+				ID               string `json:"id"`
+				Slug             string `json:"slug"`
+				PromptGuidelines string `json:"promptGuidelines"`
+			} `json:"templates"`
+		}
+		if err := json.Unmarshal([]byte(out), &res); err != nil || len(res.Templates) != 2 || res.Templates[0].ID != tplUUID || res.Templates[0].Slug != "exec-report" || !strings.Contains(res.Templates[0].PromptGuidelines, "# Exec Style") {
+			t.Fatalf("unexpected JSON: %s (%v)", out, err)
+		}
+	})
+}
+
+func TestTemplateOutput(t *testing.T) {
+	const tplUUID = "01936c00-0000-7000-8000-000000000009"
+	const payload = `{"id":"` + tplUUID + `","slug":"exec-report","name":"Exec","category":"report","description":"Quarterly\n  board   summary","promptGuidelines":"# Exec Style\nUse clean cards.\n","version":1,"isDefault":true,"updatedAt":"2026-11-29T00:00:00Z"}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/templates/exec-report" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(payload))
+	}))
+	defer server.Close()
+
+	opts := Options{HomeDir: t.TempDir(), WorkDir: t.TempDir(), Env: map[string]string{
+		"KIOSK_TOKEN": "test-token", "KIOSK_API_BASE": server.URL + "/api/v1",
+	}}
+	run := func(t *testing.T, args ...string) string {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		if code := RunWithEnv(args, opts, &out, &stderr); code != 0 {
+			t.Fatalf("exit %d: %s", code, &stderr)
+		}
+		return out.String()
+	}
+
+	t.Run("formatted", func(t *testing.T) {
+		out := run(t, "template", "exec-report")
+		for _, want := range []string{"Name:", "Exec", "Slug:", "exec-report", "Category:", "report", "Version:", "v1", "Default:", "yes", "Description:", "Quarterly board summary", "\n\n# Exec Style\nUse clean cards."} {
+			if !strings.Contains(out, want) {
+				t.Errorf("missing %q in %q", want, out)
+			}
+		}
+		for _, unwanted := range []string{"{", "}", tplUUID, "promptGuidelines", "updatedAt"} {
+			if strings.Contains(out, unwanted) {
+				t.Errorf("unexpected raw JSON/field %q in %q", unwanted, out)
+			}
+		}
+	})
+
+	t.Run("raw", func(t *testing.T) {
+		out := run(t, "template", "exec-report", "--raw")
+		if strings.TrimSpace(out) != "# Exec Style\nUse clean cards." {
+			t.Fatalf("unexpected raw output: %q", out)
+		}
+	})
+
+	t.Run("json", func(t *testing.T) {
+		out := run(t, "template", "exec-report", "--json")
+		var res struct {
+			ID               string `json:"id"`
+			Slug             string `json:"slug"`
+			PromptGuidelines string `json:"promptGuidelines"`
+		}
+		if err := json.Unmarshal([]byte(out), &res); err != nil || res.ID != tplUUID || res.Slug != "exec-report" || !strings.Contains(res.PromptGuidelines, "# Exec Style") {
+			t.Fatalf("unexpected JSON: %s (%v)", out, err)
+		}
+	})
+
+	t.Run("raw and json conflict", func(t *testing.T) {
+		var out, stderr bytes.Buffer
+		code := RunWithEnv([]string{"template", "exec-report", "--raw", "--json"}, opts, &out, &stderr)
+		if code != 2 || !strings.Contains(stderr.String(), "--raw") || !strings.Contains(stderr.String(), "--json") {
+			t.Fatalf("expected exit 2 with conflict error, got %d stderr=%q", code, stderr.String())
+		}
+	})
+}
+
+func TestOrgsOutput(t *testing.T) {
+	const orgA = "01936c00-0000-7000-8000-000000000002"
+	const orgB = "01936c00-0000-7000-8000-000000000003"
+	empty := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/me":
+			_, _ = w.Write([]byte(`{"user":{"id":"u1","name":"Alice","email":"alice@acme.com"},"organization":{"id":"` + orgA + `","name":"Acme","slug":"acme"},"role":"owner"}`))
+		case "/api/v1/orgs":
+			if empty {
+				_, _ = w.Write([]byte(`{"organizations":[]}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"organizations":[{"id":"` + orgA + `","name":"Acme","slug":"acme","logoUrl":null,"role":"owner","isActive":true,"createdAt":"2026-11-29T00:00:00Z"},{"id":"` + orgB + `","name":"Beta","slug":"beta","logoUrl":null,"role":"member","isActive":false,"createdAt":"2026-11-30T00:00:00Z"}]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	home := t.TempDir()
+	if err := SaveConfig(home, Config{
+		ActiveOrg: "acme",
+		Profiles: map[string]Profile{
+			"acme": {Token: "tok_a", APIBase: server.URL + "/api/v1", OrgID: orgA, OrgSlug: "acme", OrgName: "Acme"},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	opts := Options{HomeDir: home, WorkDir: t.TempDir(), Env: map[string]string{}}
+	run := func(t *testing.T, args ...string) string {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		if code := RunWithEnv(args, opts, &out, &stderr); code != 0 {
+			t.Fatalf("exit %d: %s", code, &stderr)
+		}
+		return out.String()
+	}
+
+	t.Run("table", func(t *testing.T) {
+		out := run(t, "orgs")
+		for _, want := range []string{"CURRENT", "SLUG", "NAME", "ROLE", "STATUS", "*", "acme", "Acme", "owner", "logged in", "beta", "Beta", "member", "not logged in"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("missing %q in %q", want, out)
+			}
+		}
+		for _, unwanted := range []string{"logoUrl", "isActive", "createdAt", orgA, orgB} {
+			if strings.Contains(out, unwanted) {
+				t.Errorf("unexpected raw field/value %q in %q", unwanted, out)
+			}
+		}
+	})
+
+	t.Run("empty", func(t *testing.T) {
+		empty = true
+		defer func() { empty = false }()
+		out := run(t, "orgs")
+		if strings.TrimSpace(out) != "No organizations found." {
+			t.Fatalf("unexpected empty output: %q", out)
+		}
+	})
+
+	t.Run("json", func(t *testing.T) {
+		out := run(t, "orgs", "--json")
+		var res struct {
+			Organizations []struct {
+				ID       string `json:"id"`
+				Slug     string `json:"slug"`
+				LoggedIn bool   `json:"loggedIn"`
+				Current  bool   `json:"current"`
+			} `json:"organizations"`
+		}
+		if err := json.Unmarshal([]byte(out), &res); err != nil || len(res.Organizations) != 2 {
+			t.Fatalf("unexpected JSON: %s (%v)", out, err)
+		}
+		if !res.Organizations[0].LoggedIn || !res.Organizations[0].Current || res.Organizations[1].LoggedIn || res.Organizations[1].Current {
+			t.Fatalf("unexpected org flags: %+v", res.Organizations)
+		}
+	})
+}
+
+func TestWhoamiOutput(t *testing.T) {
+	const userID = "01936c00-0000-7000-8000-000000000001"
+	const orgID = "01936c00-0000-7000-8000-000000000002"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/me" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"user":{"id":"` + userID + `","name":"Alice","email":"alice@acme.com"},"organization":{"id":"` + orgID + `","name":"Acme","slug":"acme"},"role":"owner","isSystemAdmin":true}`))
+	}))
+	defer server.Close()
+
+	opts := Options{HomeDir: t.TempDir(), WorkDir: t.TempDir(), Env: map[string]string{
+		"KIOSK_TOKEN": "test-token", "KIOSK_API_BASE": server.URL + "/api/v1",
+	}}
+	run := func(t *testing.T, args ...string) string {
+		t.Helper()
+		var out, stderr bytes.Buffer
+		if code := RunWithEnv(args, opts, &out, &stderr); code != 0 {
+			t.Fatalf("exit %d: %s", code, &stderr)
+		}
+		return out.String()
+	}
+
+	t.Run("formatted", func(t *testing.T) {
+		out := run(t, "whoami")
+		for _, want := range []string{"User:", "Alice <alice@acme.com>", "Organization:", "Acme (acme)", "Role:", "owner", "System Admin:", "yes"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("missing %q in %q", want, out)
+			}
+		}
+		for _, unwanted := range []string{"{", "}", userID, orgID, "isSystemAdmin"} {
+			if strings.Contains(out, unwanted) {
+				t.Errorf("unexpected raw JSON/field %q in %q", unwanted, out)
+			}
+		}
+	})
+
+	t.Run("json", func(t *testing.T) {
+		out := run(t, "whoami", "--json")
+		var res struct {
+			User struct {
+				ID    string `json:"id"`
+				Email string `json:"email"`
+			} `json:"user"`
+			Organization struct {
+				ID   string `json:"id"`
+				Slug string `json:"slug"`
+			} `json:"organization"`
+			Role          string `json:"role"`
+			IsSystemAdmin bool   `json:"isSystemAdmin"`
+		}
+		if err := json.Unmarshal([]byte(out), &res); err != nil || res.User.ID != userID || res.Organization.ID != orgID || !res.IsSystemAdmin {
 			t.Fatalf("unexpected JSON: %s (%v)", out, err)
 		}
 	})

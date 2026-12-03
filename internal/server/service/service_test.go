@@ -119,18 +119,22 @@ func TestExportMarkdownHTMLAndRenderDegradation(t *testing.T) {
 }
 
 func TestStarterStyleGuidelines(t *testing.T) {
-	if len(service.StarterTemplates) == 0 {
-		t.Fatal("expected built-in starter templates")
-	}
+	seen := make(map[string]bool, len(service.StarterTemplates))
 	for _, st := range service.StarterTemplates {
-		if strings.TrimSpace(st.Slug) == "" || strings.TrimSpace(st.Name) == "" || strings.TrimSpace(st.Category) == "" {
+		if strings.TrimSpace(st.Slug) == "" || strings.TrimSpace(st.Name) == "" || strings.TrimSpace(st.Category) == "" || strings.TrimSpace(st.Description) == "" {
 			t.Fatalf("starter missing metadata: %+v", st)
 		}
-		if strings.TrimSpace(st.PromptGuidelines) == "" {
-			t.Fatalf("starter %s missing Markdown prompt guidelines", st.Slug)
+		if strings.TrimSpace(st.PromptGuidelines) == "" || !strings.Contains(st.PromptGuidelines, ":root") {
+			t.Fatalf("starter %s missing Markdown style tokens", st.Slug)
 		}
 		if strings.Contains(st.PromptGuidelines, "{{ TITLE }}") || strings.Contains(st.PromptGuidelines, "{{ CONTENT }}") {
 			t.Fatalf("starter %s should not contain HTML fill-in placeholders", st.Slug)
+		}
+		seen[st.Slug] = true
+	}
+	for _, want := range []string{"exec-report", "kpi-dashboard", "architecture-rfc", "slide-deck"} {
+		if !seen[want] {
+			t.Fatalf("expected built-in starter %q, got %v", want, seen)
 		}
 	}
 }

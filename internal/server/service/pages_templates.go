@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"fmt"
 	"net/url"
@@ -679,49 +680,45 @@ type StarterTemplate struct {
 	PromptGuidelines string
 }
 
+var (
+	//go:embed starters/exec-report.md
+	starterExecReportMD string
+	//go:embed starters/kpi-dashboard.md
+	starterKPIDashboardMD string
+	//go:embed starters/architecture-rfc.md
+	starterArchRFCMD string
+	//go:embed starters/slide-deck.md
+	starterSlideDeckMD string
+)
+
 var StarterTemplates = []StarterTemplate{
 	{
-		Slug:        "exec-report",
-		Name:        "Executive Report",
-		Category:    "report",
-		Description: "Editorial executive summary report layout and visual system",
-		PromptGuidelines: `# Executive Report Style Guide
-
-## Palette & Tokens
-- Background: ` + "`#faf9f5`" + ` (warm paper) with ` + "`#ffffff`" + ` elevated cards and ` + "`#ded9ce`" + ` 1px hairline borders.
-- Ink: ` + "`#141413`" + ` primary text, ` + "`#5e5d59`" + ` secondary text, ` + "`#87867f`" + ` muted captions.
-- Accent: ` + "`#c96442`" + ` terracotta for key callouts and primary chart series; ` + "`#2f6f4e`" + ` positive, ` + "`#b45309`" + ` warning.
-
-## Typography & Layout
-- Headings: serif display (` + "`Newsreader, Georgia, 'Songti SC', serif`" + `), tight tracking, clear hierarchy.
-- Body & UI: sans-serif (` + "`'Plus Jakarta Sans', Inter, system-ui, 'PingFang SC', sans-serif`" + `), 16px base, ` + "`line-height: 1.6`" + `, tabular numerals (` + "`font-variant-numeric: tabular-nums`" + `).
-- Single centered reading column (` + "`max-width: 860px`" + `), generous vertical rhythm (` + "`padding: 40px 24px`" + `).
-
-## Structure & Constraints
-- Lead with a crisp title block, date/author metadata, and a 3–4 card KPI summary row before narrative sections.
-- Use concise bulleted takeaways, clean tables with subtle row dividers, and inline SVG charts where helpful.
-- Must be 100% self-contained HTML (inline CSS/JS/SVG only; no external network fonts, scripts, or images).`,
+		Slug:             "exec-report",
+		Name:             "Executive Report",
+		Category:         "report",
+		Description:      "Warm editorial summary report with KPI strip, callout, hairline tables, and SVG charts",
+		PromptGuidelines: starterExecReportMD,
 	},
 	{
-		Slug:        "kpi-dashboard",
-		Name:        "KPI Dashboard",
-		Category:    "dashboard",
-		Description: "Responsive metric grid and data visualization style guide",
-		PromptGuidelines: `# KPI Dashboard Style Guide
-
-## Palette & Tokens
-- Canvas: ` + "`#f8fafc`" + ` cool neutral surface, ` + "`#ffffff`" + ` cards with ` + "`1px solid #e2e8f0`" + ` border and ` + "`12px`" + ` radius.
-- Ink: ` + "`#0f172a`" + ` primary, ` + "`#475569`" + ` labels, ` + "`#94a3b8`" + ` gridlines.
-- Series colors: ` + "`#2563eb`" + ` primary, ` + "`#0d9488`" + ` secondary, ` + "`#f59e0b`" + ` tertiary, ` + "`#dc2626`" + ` alert.
-
-## Layout & Components
-- Responsive CSS Grid (` + "`max-width: 1200px`" + `, ` + "`gap: 16px`" + `) with a 4-column top KPI strip collapsing gracefully on mobile.
-- Each KPI card shows metric label, large tabular value, and delta badge (percentage + directional indicator).
-- Render charts as crisp, responsive inline SVGs with clear axis labels, legends, and hover tooltips where appropriate.
-
-## Constraints
-- Keep density balanced: avoid wall-of-text paragraphs inside dashboard cards.
-- Must be 100% self-contained HTML (inline CSS/JS/SVG only; no external CDN assets or fetch calls).`,
+		Slug:             "kpi-dashboard",
+		Name:             "KPI Dashboard",
+		Category:         "dashboard",
+		Description:      "Swiss precision 12-column analytics dashboard with timeframe switcher and sparklines",
+		PromptGuidelines: starterKPIDashboardMD,
+	},
+	{
+		Slug:             "architecture-rfc",
+		Name:             "Architecture RFC",
+		Category:         "doc",
+		Description:      "Engineering monograph with sticky TOC, RFC metadata bar, SVG diagrams, and trade-off matrix",
+		PromptGuidelines: starterArchRFCMD,
+	},
+	{
+		Slug:             "slide-deck",
+		Name:             "Interactive Slide Deck",
+		Category:         "deck",
+		Description:      "Dark editorial viewport-locked presentation with keyboard navigation and progress HUD",
+		PromptGuidelines: starterSlideDeckMD,
 	},
 }
 
