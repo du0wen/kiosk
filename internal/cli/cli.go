@@ -575,7 +575,7 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 	var tplCategory string
 	templatesCmd := &cobra.Command{
 		Use:   "templates",
-		Short: "List style templates for the active organization",
+		Short: "List style guideline templates for the active organization",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			sdk, _, err := requireClient()
 			if err != nil {
@@ -593,10 +593,10 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 
 	// template
 	var tplVer int
-	var tplHTMLOnly bool
+	var tplRawOnly bool
 	templateCmd := &cobra.Command{
 		Use:   "template <slug>",
-		Short: "Fetch a style template by slug (and optional version)",
+		Short: "Fetch a Markdown style guideline template by slug (and optional version)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, cArgs []string) error {
 			sdk, _, err := requireClient()
@@ -607,15 +607,19 @@ func RunWithEnv(args []string, opts Options, stdout, stderr io.Writer) int {
 			if err != nil {
 				return err
 			}
-			if tplHTMLOnly {
-				_, _ = fmt.Fprintln(stdout, tpl.HTML)
+			if tplRawOnly {
+				if tpl.PromptGuidelines != nil {
+					_, _ = fmt.Fprintln(stdout, *tpl.PromptGuidelines)
+				} else {
+					_, _ = fmt.Fprintln(stdout, "")
+				}
 				return nil
 			}
 			return writePrettyJSON(stdout, tpl)
 		},
 	}
 	templateCmd.Flags().IntVar(&tplVer, "version", 0, "Specific template version")
-	templateCmd.Flags().BoolVar(&tplHTMLOnly, "html", false, "Print only template HTML")
+	templateCmd.Flags().BoolVar(&tplRawOnly, "raw", false, "Print only the Markdown style guidelines")
 	rootCmd.AddCommand(templateCmd)
 
 	rootCmd.SetArgs(args)

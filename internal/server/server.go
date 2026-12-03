@@ -61,7 +61,6 @@ func NewHandler(cfg Config) (http.Handler, error) {
 	servingHandler := serving.NewHandler(svc)
 	mux.HandleFunc("GET /p/{id}", servingHandler.ServeRaw)
 	mux.HandleFunc("GET /v/{id}", servingHandler.ServeShell)
-	mux.HandleFunc("GET /serve-auth", servingHandler.ServeAuthGate)
 
 	mcpHandler := mcp.NewHandler(svc, nil)
 	mux.Handle("/mcp", mcpHandler)

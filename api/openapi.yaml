@@ -951,7 +951,7 @@ paths:
     get:
       tags: [pages]
       operationId: getPageView
-      summary: Return viewer shell metadata, org branding, watermark config, and signed rawUrl
+      summary: Return viewer shell metadata, org branding, watermark config, and embed srcUrl
       security:
         - SessionCookie: []
         - {}
@@ -1157,7 +1157,7 @@ paths:
     get:
       tags: [templates]
       operationId: getTemplate
-      summary: Get organization template metadata and HTML by slug
+      summary: Get organization style guide metadata and Markdown guidelines by slug
       security:
         - BearerAuth: []
         - SessionCookie: []
@@ -1169,7 +1169,7 @@ paths:
             minimum: 1
       responses:
         "200":
-          description: Template detail with HTML
+          description: Style guide detail with Markdown guidelines
           content:
             application/json:
               schema:
@@ -2636,6 +2636,7 @@ components:
         rawUrl:
           type: string
           format: uri
+          deprecated: true
         title:
           type: string
           nullable: true
@@ -2699,6 +2700,7 @@ components:
         rawUrl:
           type: string
           format: uri
+          deprecated: true
         visibility:
           $ref: "#/components/schemas/PageVisibility"
         createdAt:
@@ -2717,6 +2719,7 @@ components:
         rawUrl:
           type: string
           format: uri
+          deprecated: true
         title:
           type: string
           nullable: true
@@ -2748,6 +2751,7 @@ components:
         rawUrl:
           type: string
           format: uri
+          deprecated: true
         visibility:
           $ref: "#/components/schemas/PageVisibility"
         updatedAt:
@@ -2776,6 +2780,7 @@ components:
         rawUrl:
           type: string
           format: uri
+          deprecated: true
         title:
           type: string
           nullable: true
@@ -2784,7 +2789,7 @@ components:
 
     PageViewWatermark:
       type: object
-      required: [active, mode, opacity, hideRawLink]
+      required: [active, mode, opacity]
       properties:
         active:
           type: boolean
@@ -2797,8 +2802,6 @@ components:
           type: integer
           minimum: 4
           maximum: 25
-        hideRawLink:
-          type: boolean
 
     PageViewResponse:
       type: object
@@ -2817,6 +2820,7 @@ components:
         rawUrl:
           type: string
           format: uri
+          deprecated: true
         brandName:
           type: string
         themeColor:
@@ -2961,7 +2965,7 @@ components:
 
     TemplateDetail:
       type: object
-      required: [id, slug, name, category, version, isDefault, html, updatedAt]
+      required: [id, slug, name, category, promptGuidelines, version, isDefault, updatedAt]
       properties:
         id:
           type: string
@@ -2977,20 +2981,17 @@ components:
           nullable: true
         promptGuidelines:
           type: string
-          nullable: true
         version:
           type: integer
         isDefault:
           type: boolean
-        html:
-          type: string
         updatedAt:
           type: string
           format: date-time
 
     CreateTemplateRequest:
       type: object
-      required: [slug, name, category, html]
+      required: [slug, name, category, promptGuidelines]
       properties:
         slug:
           type: string
@@ -3005,8 +3006,6 @@ components:
           type: string
         promptGuidelines:
           type: string
-        html:
-          type: string
           minLength: 1
         isDefault:
           type: boolean
@@ -3016,7 +3015,7 @@ components:
 
     UpdateTemplateRequest:
       type: object
-      required: [name, category, html]
+      required: [name, category, promptGuidelines]
       properties:
         name:
           type: string
@@ -3027,8 +3026,6 @@ components:
         description:
           type: string
         promptGuidelines:
-          type: string
-        html:
           type: string
           minLength: 1
         isDefault:

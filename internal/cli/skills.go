@@ -32,6 +32,12 @@ Publish a self-contained HTML page with the ` + "`kiosk`" + ` CLI.
 
 Run ` + "`kiosk publish <same-file.html>`" + ` again to update the same page at the same URL. The mapping is stored in ` + "`.kiosk/pages.json`" + `. Use ` + "`--new`" + ` to create another page or ` + "`--id <id>`" + ` to update a specific page.
 
+## Organization Style Templates
+
+Only when the user explicitly asks to follow an organization template or style guide:
+1. Run ` + "`kiosk templates`" + ` to list available style guide slugs in the active organization.
+2. Run ` + "`kiosk template <slug> --raw`" + ` to read the Markdown style guidelines, and follow those visual and structural constraints when generating the HTML.
+
 ## Constraints
 
 - Maximum page size: 2 MB.

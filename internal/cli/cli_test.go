@@ -370,7 +370,7 @@ func TestCLICommandsEndToEndMock(t *testing.T) {
 			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 			_, _ = w.Write([]byte("# Exported MD\n"))
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/templates/exec-report":
-			_, _ = w.Write([]byte(`{"id":"01936c00-0000-7000-8000-000000000009","slug":"exec-report","name":"Exec","category":"report","version":1,"isDefault":true,"html":"<h1>Shell</h1>","updatedAt":"2026-11-29T00:00:00Z"}`))
+			_, _ = w.Write([]byte(`{"id":"01936c00-0000-7000-8000-000000000009","slug":"exec-report","name":"Exec","category":"report","promptGuidelines":"# Exec Style\nUse clean cards.","version":1,"isDefault":false,"updatedAt":"2026-11-29T00:00:00Z"}`))
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/pages/page12345678":
 			w.WriteHeader(http.StatusNoContent)
 		default:
@@ -452,9 +452,22 @@ func TestCLICommandsEndToEndMock(t *testing.T) {
 		t.Fatalf("export md failed (%d): %q", code, mdOut)
 	}
 
-	// template --html prints raw template HTML
-	if code, tplOut, _ := execCLI("template", "exec-report", "--html"); code != 0 || strings.TrimSpace(tplOut) != "<h1>Shell</h1>" {
-		t.Fatalf("template --html failed (%d): %q", code, tplOut)
+	// template --raw prints Markdown style guidelines
+	if code, tplOut, _ := execCLI("template", "exec-report", "--raw"); code != 0 || strings.TrimSpace(tplOut) != "# Exec Style\nUse clean cards." {
+		t.Fatalf("template --raw failed (%d): %q", code, tplOut)
+	}
+
+	// install-skill includes on-demand template discovery instructions
+	if code, _, errS := execCLI("install-skill", "--codex"); code != 0 {
+		t.Fatalf("install-skill failed (%d): %s", code, errS)
+	}
+	skillBytes, err := os.ReadFile(filepath.Join(workDir, ".agents", "skills", "kiosk", "SKILL.md"))
+	if err != nil {
+		t.Fatalf("read installed SKILL.md: %v", err)
+	}
+	skillText := string(skillBytes)
+	if !strings.Contains(skillText, "kiosk templates") || !strings.Contains(skillText, "kiosk template <slug> --raw") {
+		t.Fatalf("expected SKILL.md to document template commands, got %q", skillText)
 	}
 
 	// delete + logout

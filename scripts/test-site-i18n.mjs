@@ -55,7 +55,7 @@ test("both catalogs cover all localized HTML and switching updates the page titl
   assert.match(document.title, /[\u4e00-\u9fff]/);
   switchTo("en");
   assert.equal(document.documentElement.lang, "en");
-  assert.match(document.title, /HTML Publishing/);
+  assert.match(document.title, /Reports and Dashboards/);
 });
 
 test("copy reset uses the active locale after a language switch", async () => {

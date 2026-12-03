@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-03
+
+### Added
+- Exposed `list_templates` and `get_template` MCP tools so agents can fetch organization style guides on demand.
+- Documented on-demand organization style guide discovery (`kiosk templates` and `kiosk template <slug> --raw`) in `kiosk install-skill`.
+- Added an in-shell fullscreen / immersive reading toggle to the `/v/{id}` viewer header.
+
+### Changed
+- **Breaking:** Refactored organization templates from HTML fill-in shells (`{{ TITLE }}`/`{{ CONTENT }}`) to pure Markdown style guides (`promptGuidelines` required, `html` removed from template APIs and console editor). Replaced `kiosk template --html` with `kiosk template --raw`.
+- Removed the Raw page link from the `/v/{id}` viewer header and `hideRawLink` from `PageViewWatermark`, defaulted `/report` links to `/v/{id}`, and marked `rawUrl` as `deprecated` in `api/openapi.yaml` while preserving response compatibility.
+- Refreshed `apps/site/` with product-first copy, live npm CLI version lookup, and improved contrast for console row action menu dots.
+
+### Security
+- Hardened `SERVE_ORIGIN/p/{id}` into an embed-only rendering endpoint with `frame-ancestors <APP_ORIGIN>`, removed `/serve-auth`, redirected top-level `Sec-Fetch-Dest: document` or tokenless requests to `/v/{id}`, bound `serve-token` to `PageID` and `ViewerEmail` with a 60s TTL, enforced server-side `fullpage`/`footer` watermark injection in `ServeRaw`, and wired `IncludeViewer` into `ExportPage`.
+
+### Fixed
+- Retry CLI and Go SDK reads once if the TLS handshake ends unexpectedly with EOF.
+
 ## [3.1.0] - 2026-12-01
 
 ### Added
@@ -51,6 +69,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 - Replaced the website language toggle with a dropdown that displays the active language.
 - Added the GitHub mark and repository star count to the website’s repository links.
 
+### Security
+- Hardened `SERVE_ORIGIN/p/{id}` into an embed-only rendering endpoint with `frame-ancestors <APP_ORIGIN>`, removed `/serve-auth`, redirected top-level `Sec-Fetch-Dest: document` or tokenless requests to `/v/{id}`, bound `serve-token` to `PageID` and `ViewerEmail` with a 60s TTL, enforced server-side `fullpage`/`footer` watermark injection in `ServeRaw`, and wired `IncludeViewer` into `ExportPage`.
+
 ### Fixed
 - Corrected the sign-in and sign-up switch labels on the console authentication page.
 - Recorded replicated `page_content` rows on the target profile during `backfill` migrations so `objectCount` / `storedBytes` reflect synced objects immediately, added automatic read fallback to enabled replicas when a source profile is disabled, updated `repoint` to switch page/version/template references without unique-constraint conflicts, and implemented verified `purge` cleanup.
@@ -61,6 +82,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 - Use relative asset URLs so the static website can load from a subdirectory.
 
 ## [2.0.1] - 2026-11-30
+
+### Security
+- Hardened `SERVE_ORIGIN/p/{id}` into an embed-only rendering endpoint with `frame-ancestors <APP_ORIGIN>`, removed `/serve-auth`, redirected top-level `Sec-Fetch-Dest: document` or tokenless requests to `/v/{id}`, bound `serve-token` to `PageID` and `ViewerEmail` with a 60s TTL, enforced server-side `fullpage`/`footer` watermark injection in `ServeRaw`, and wired `IncludeViewer` into `ExportPage`.
 
 ### Fixed
 - Tidied `go.mod` / `go.sum` module graph for multi-arch Linux container builds (`ghcr.io/du0wen/kiosk/kioskd`) and pinned `render/` Playwright version to match `mcr.microsoft.com/playwright:v1.61.1-jammy`.

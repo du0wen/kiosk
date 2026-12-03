@@ -143,6 +143,18 @@ export function icon(name: IconName): SVGSVGElement {
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
+  if (name === "more") {
+    for (const cx of ["5", "12", "19"]) {
+      const c = document.createElementNS(ns, "circle");
+      c.setAttribute("cx", cx);
+      c.setAttribute("cy", "12");
+      c.setAttribute("r", "1.75");
+      c.setAttribute("fill", "currentColor");
+      c.setAttribute("stroke", "none");
+      svg.appendChild(c);
+    }
+    return svg;
+  }
   for (const d of iconPaths[name]) {
     const p = document.createElementNS(ns, "path");
     p.setAttribute("d", d);
@@ -429,7 +441,8 @@ export function actionMenu(actions: MenuAction[]): HTMLElement {
     "button",
     {
       type: "button",
-      className: "btn btn-ghost btn-sm btn-icon",
+      className: "btn btn-ghost btn-sm btn-icon menu-trigger",
+      ariaLabel: t("common.actions"),
       onClick: (e) => {
         e.stopPropagation();
         if (wrap.classList.contains("is-open")) {
@@ -502,6 +515,7 @@ export function actionMenu(actions: MenuAction[]): HTMLElement {
     },
     icon("more"),
   );
+  trigger.setAttribute("aria-haspopup", "menu");
   wrap.appendChild(trigger);
   return wrap;
 }

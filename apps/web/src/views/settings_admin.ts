@@ -168,10 +168,11 @@ export async function renderSettingsView(
         existing?.category || "report",
         { ariaLabel: t("settings.tplCategory") },
       );
-      const guideIn = el("input", { type: "text", value: existing?.promptGuidelines || "" });
-      const htmlIn = el("textarea", {
-        rows: 8,
-        value: existing?.html || "<!doctype html>\n<html>\n  <body>{{ CONTENT }}</body>\n</html>",
+      const descIn = el("input", { type: "text", value: existing?.description || "" });
+      const guideIn = el("textarea", {
+        rows: 12,
+        value: existing?.promptGuidelines || "",
+        placeholder: t("settings.tplGuidelinesPlaceholder"),
         required: true,
       });
 
@@ -187,8 +188,8 @@ export async function renderSettingsView(
                 slug: slugIn.value,
                 name: nameIn.value,
                 category: catSel.getValue(),
+                description: descIn.value,
                 promptGuidelines: guideIn.value,
-                html: htmlIn.value,
               };
               if (existing) {
                 await api.updateTemplate(existing.slug, payload);
@@ -205,9 +206,13 @@ export async function renderSettingsView(
             el("div", { className: "field" }, el("label", null, t("settings.tplSlug")), slugIn),
             el("div", { className: "field" }, el("label", null, t("settings.tplCategory")), catSel.root),
           ),
-          el("div", { className: "field" }, el("label", null, t("settings.tplName")), nameIn),
+          el(
+            "div",
+            { className: "form-grid-2" },
+            el("div", { className: "field" }, el("label", null, t("settings.tplName")), nameIn),
+            el("div", { className: "field" }, el("label", null, t("settings.tplDescription")), descIn),
+          ),
           el("div", { className: "field" }, el("label", null, t("settings.tplGuidelines")), guideIn),
-          el("div", { className: "field" }, el("label", null, t("settings.tplHtml")), htmlIn),
           el("button", { type: "submit", className: "btn btn-primary" }, t("common.save")),
         ),
       );

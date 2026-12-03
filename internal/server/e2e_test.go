@@ -247,7 +247,7 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 	}
 
 	// 4. Dual-origin Serving checks:
-	// Unauthenticated request to SERVE_ORIGIN/p/<id> for visibility=org bounces to /serve-auth
+	// Unauthenticated or tokenless request to SERVE_ORIGIN/p/<id> redirects to APP_ORIGIN/v/<id>
 	rawClient := &http.Client{CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	serveReq, _ := http.NewRequest(http.MethodGet, appOrigin+"/p/"+created.ID, nil)
 	serveReq.Host = "localhost:" + port
@@ -256,16 +256,42 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 		t.Fatalf("SERVE_ORIGIN GET failed: %v", err)
 	}
 	serveResp.Body.Close()
-	if serveResp.StatusCode != http.StatusFound || !strings.Contains(serveResp.Header.Get("Location"), "/serve-auth") {
-		t.Fatalf("expected org page without k= to redirect to /serve-auth, got %d %q", serveResp.StatusCode, serveResp.Header.Get("Location"))
+	if serveResp.StatusCode != http.StatusFound || !strings.Contains(serveResp.Header.Get("Location"), "/v/"+created.ID) {
+		t.Fatalf("expected org page without k= to redirect to /v/%s, got %d %q", created.ID, serveResp.StatusCode, serveResp.Header.Get("Location"))
 	}
 
-	// Switch to public and verify strict CSP + 0 Set-Cookie on SERVE_ORIGIN
+	// Switch to public and verify tokenless /p/<id> redirects to /v/<id>, while signed srcUrl enforces strict CSP + 0 Set-Cookie
 	if _, err := sdk.PatchPage(ctx, created.ID, client.PagePatchRequest{Visibility: "public", Title: "Public Report"}); err != nil {
 		t.Fatalf("PatchPage failed: %v", err)
 	}
-	pubReq, _ := http.NewRequest(http.MethodGet, appOrigin+"/p/"+created.ID, nil)
-	pubReq.Host = "localhost:" + port
+	pubBareReq, _ := http.NewRequest(http.MethodGet, appOrigin+"/p/"+created.ID, nil)
+	pubBareReq.Host = "localhost:" + port
+	pubBareResp, err := rawClient.Do(pubBareReq)
+	if err != nil {
+		t.Fatalf("SERVE_ORIGIN bare public GET failed: %v", err)
+	}
+	pubBareResp.Body.Close()
+	if pubBareResp.StatusCode != http.StatusFound || !strings.Contains(pubBareResp.Header.Get("Location"), "/v/"+created.ID) {
+		t.Fatalf("expected bare public /p/%s to redirect to /v/%s, got %d %q", created.ID, created.ID, pubBareResp.StatusCode, pubBareResp.Header.Get("Location"))
+	}
+
+	fetchEmbedURL := func(pubID string) string {
+		t.Helper()
+		vr, vErr := sessClient.HTTPClient.Get(appOrigin + "/api/v1/pages/" + pubID + "/view")
+		if vErr != nil || vr.StatusCode != http.StatusOK {
+			t.Fatalf("GET /api/v1/pages/%s/view failed: %v %v", pubID, vr, vErr)
+		}
+		defer vr.Body.Close()
+		var vJSON struct {
+			SrcURL string `json:"srcUrl"`
+		}
+		_ = json.NewDecoder(vr.Body).Decode(&vJSON)
+		return vJSON.SrcURL
+	}
+
+	pubSrcURL := fetchEmbedURL(created.ID)
+	pubReq, _ := http.NewRequest(http.MethodGet, pubSrcURL, nil)
+	pubReq.Header.Set("Sec-Fetch-Dest", "iframe")
 	pubResp, err := rawClient.Do(pubReq)
 	if err != nil {
 		t.Fatalf("SERVE_ORIGIN public GET failed: %v", err)
@@ -278,8 +304,20 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 	if len(pubResp.Cookies()) != 0 {
 		t.Fatalf("SERVE_ORIGIN must set 0 cookies, got %+v", pubResp.Cookies())
 	}
-	if !strings.Contains(pubResp.Header.Get("Content-Security-Policy"), "connect-src 'none'") {
-		t.Fatalf("missing strict CSP on SERVE_ORIGIN: %q", pubResp.Header.Get("Content-Security-Policy"))
+	if !strings.Contains(pubResp.Header.Get("Content-Security-Policy"), "connect-src 'none'") || !strings.Contains(pubResp.Header.Get("Content-Security-Policy"), "frame-ancestors ") {
+		t.Fatalf("missing strict CSP or frame-ancestors on SERVE_ORIGIN: %q", pubResp.Header.Get("Content-Security-Policy"))
+	}
+
+	// Top-level document navigation even with ?k= must bounce back to /v/<id>
+	docReq, _ := http.NewRequest(http.MethodGet, pubSrcURL, nil)
+	docReq.Header.Set("Sec-Fetch-Dest", "document")
+	docResp, err := rawClient.Do(docReq)
+	if err != nil {
+		t.Fatalf("SERVE_ORIGIN document GET failed: %v", err)
+	}
+	docResp.Body.Close()
+	if docResp.StatusCode != http.StatusFound || !strings.Contains(docResp.Header.Get("Location"), "/v/"+created.ID) {
+		t.Fatalf("expected Sec-Fetch-Dest: document to redirect to /v/%s, got %d %q", created.ID, docResp.StatusCode, docResp.Header.Get("Location"))
 	}
 
 	// Built-in /v/<id> brand shell works without web SPA
@@ -533,8 +571,8 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 	}
 	restoreResp.Body.Close()
 
-	restoredGetReq, _ := http.NewRequest(http.MethodGet, appOrigin+"/p/"+goPageID, nil)
-	restoredGetReq.Host = "localhost:" + port
+	restoredGetReq, _ := http.NewRequest(http.MethodGet, fetchEmbedURL(goPageID), nil)
+	restoredGetReq.Header.Set("Sec-Fetch-Dest", "iframe")
 	restoredGetResp, err := rawClient.Do(restoredGetReq)
 	if err != nil || restoredGetResp.StatusCode != http.StatusOK {
 		t.Fatalf("expected restored page /p/%s to return 200, got %v %v", goPageID, restoredGetResp, err)
@@ -636,8 +674,8 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 	opPost(dstBefore.ID, "default")
 	opPost(srcBefore.ID, "disable")
 
-	replicaGetReq, _ := http.NewRequest(http.MethodGet, appOrigin+"/p/"+goPageID, nil)
-	replicaGetReq.Host = "localhost:" + port
+	replicaGetReq, _ := http.NewRequest(http.MethodGet, fetchEmbedURL(goPageID), nil)
+	replicaGetReq.Header.Set("Sec-Fetch-Dest", "iframe")
 	replicaGetResp, err := rawClient.Do(replicaGetReq)
 	if err != nil || replicaGetResp.StatusCode != http.StatusOK {
 		t.Fatalf("expected replica fallback on /p/%s when source disabled, got %v %v", goPageID, replicaGetResp, err)

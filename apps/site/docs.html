@@ -91,11 +91,11 @@ kiosk publish ./dashboard.html</code></pre>
             <li data-i18n="docs.skillClaude">Claude Code: kiosk install-skill --claude writes .claude/skills/kiosk/SKILL.md.</li>
             <li data-i18n="docs.skillCodex">Codex: kiosk install-skill --codex writes .agents/skills/kiosk/SKILL.md.</li>
           </ul>
-          <p data-i18n="docs.skillPrompt">Run the command without flags to set up both. Start a new agent session in the same project and ask “Publish dashboard.html to Kiosk and return the share URL.”</p>
+          <p data-i18n="docs.skillPrompt">Run the command without flags to set up both. Start a new agent session in the same project and ask “Publish dashboard.html to Kiosk and return the share URL.” Agents can also fetch organization Markdown style guides on demand via kiosk templates and kiosk template &lt;slug&gt; --raw.</p>
         </section>
         <section id="mcp">
           <h2 data-i18n="docs.mcp">Connect via MCP</h2>
-          <p data-i18n="docs.mcpSetup">Create an API token in the console. Adapt this configuration for your MCP client and replace the example token. On a self-hosted instance, use your APP_ORIGIN followed by /mcp.</p>
+          <p data-i18n="docs.mcpSetup">Connect remote MCP clients using browser OAuth (selecting a workspace on authorization), or create an API token in the console and adapt the snippet below. On a self-hosted instance, use your APP_ORIGIN followed by /mcp.</p>
           <div class="code-block-wrap">
             <pre><code id="mcp-code">{
   "mcpServers": {
@@ -124,7 +124,7 @@ cp .env.example .env</code></pre>
           <div class="code-block-wrap">
             <pre><code>docker compose up -d</code></pre>
           </div>
-          <p data-i18n="docs.origins">In production, use two separate registrable HTTPS domains for the console and raw HTML serving. Open /setup on APP_ORIGIN to create your administrator account and workspace.</p>
+          <p data-i18n="docs.origins">In production, use two separate registrable HTTPS domains for the console and isolated content serving. Open /setup on APP_ORIGIN to create your administrator account and workspace.</p>
           <p class="docs-inline-link"><a href="https://github.com/du0wen/kiosk/blob/main/docs/en/04-deployment.md" data-doc-zh="https://github.com/du0wen/kiosk/blob/main/docs/zh-CN/04-配置与部署运维.md" data-i18n="docs.deploymentReference">Deployment reference on GitHub →</a></p>
         </section>
       </div>

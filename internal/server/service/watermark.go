@@ -27,11 +27,10 @@ type WatermarkInput struct {
 }
 
 type WatermarkDisplay struct {
-	Active      bool   `json:"active"`
-	Mode        string `json:"mode"`
-	Label       string `json:"label,omitempty"`
-	OpacityPct  int    `json:"opacity"`
-	HideRawLink bool   `json:"hideRawLink"`
+	Active     bool   `json:"active"`
+	Mode       string `json:"mode"`
+	Label      string `json:"label,omitempty"`
+	OpacityPct int    `json:"opacity"`
 }
 
 func ClampOpacityPct(v int) int {
@@ -87,11 +86,10 @@ func ResolveWatermark(in WatermarkInput) WatermarkDisplay {
 	}
 
 	return WatermarkDisplay{
-		Active:      true,
-		Mode:        mode,
-		Label:       strings.Join(parts, " · "),
-		OpacityPct:  opacity,
-		HideRawLink: mode == "fullpage",
+		Active:     true,
+		Mode:       mode,
+		Label:      strings.Join(parts, " · "),
+		OpacityPct: opacity,
 	}
 }
 
@@ -140,6 +138,34 @@ func ExportFilename(publicID, title, ext string) string {
 	return slug + "." + ext
 }
 
+var bodyCloseRe = regexp.MustCompile(`(?i)</body>`)
+
+// InjectWatermarkHTML injects a non-interactive watermark overlay into HTML before </body> (or appends it).
+func InjectWatermarkHTML(contentHTML string, wm WatermarkDisplay) string {
+	if !wm.Active || wm.Label == "" {
+		return contentHTML
+	}
+	var overlay string
+	if wm.Mode == "fullpage" {
+		uri := BuildWatermarkSVGDataURI(wm.Label, float64(wm.OpacityPct)/100.0)
+		overlay = fmt.Sprintf(
+			`<div data-kiosk-wm="1" style="position:fixed;inset:0;pointer-events:none;z-index:2147483647;background-repeat:repeat;background-image:url('%s')"></div>`,
+			uri,
+		)
+	} else {
+		overlay = fmt.Sprintf(
+			`<div data-kiosk-wm="1" style="position:fixed;bottom:10px;right:14px;pointer-events:none;z-index:2147483647;font:500 12px/1.3 system-ui,-apple-system,sans-serif;color:rgba(15,23,42,0.45)">%s</div>`,
+			html.EscapeString(wm.Label),
+		)
+	}
+	locs := bodyCloseRe.FindAllStringIndex(contentHTML, -1)
+	if len(locs) > 0 {
+		last := locs[len(locs)-1]
+		return contentHTML[:last[0]] + "\n" + overlay + "\n" + contentHTML[last[0]:]
+	}
+	return contentHTML + "\n" + overlay
+}
+
 type ExportPayload struct {
 	Body        []byte
 	ContentType string
@@ -165,23 +191,8 @@ func RenderExportPayload(
 		}, nil
 
 	case "html":
-		overlay := ""
-		if wm.Active && wm.Label != "" {
-			if wm.Mode == "fullpage" {
-				uri := BuildWatermarkSVGDataURI(wm.Label, float64(wm.OpacityPct)/100.0)
-				overlay = fmt.Sprintf(
-					"\n<div style=\"position:fixed;inset:0;pointer-events:none;z-index:2147483647;background-repeat:repeat;background-image:url('%s')\"></div>",
-					uri,
-				)
-			} else {
-				overlay = fmt.Sprintf(
-					"\n<footer style=\"position:fixed;bottom:8px;right:12px;font:12px sans-serif;color:#8888;opacity:.7\">%s</footer>",
-					html.EscapeString(wm.Label),
-				)
-			}
-		}
 		return &ExportPayload{
-			Body:        []byte(contentHTML + overlay),
+			Body:        []byte(InjectWatermarkHTML(contentHTML, wm)),
 			ContentType: "text/html; charset=utf-8",
 			Filename:    ExportFilename(publicID, title, "html"),
 		}, nil

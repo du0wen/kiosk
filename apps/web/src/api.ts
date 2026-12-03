@@ -151,7 +151,6 @@ export interface TemplateItem {
   promptGuidelines: string | null;
   version: number;
   isDefault: boolean;
-  html?: string;
   updatedAt: string;
 }
 

@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kiosk — Self-Contained HTML Publishing for AI Coding Workflows</title>
-  <meta name="description" data-i18n-content="page.description" content="Single-binary Go server and CLI for publishing AI-generated single-page HTML artifacts into shareable, organization-scoped URLs with zero-network CSP isolation, multi-backend storage, and native MCP." />
-  <meta property="og:title" data-i18n-content="page.socialTitle" content="Kiosk — Publish AI-generated HTML with zero-network isolation" />
-  <meta property="og:description" data-i18n-content="page.socialDescription" content="Open-source Go HTML publishing platform for Claude Code, Codex, and Cursor with double-origin isolation, zero-framework SPA, org templates, and native MCP." />
+  <title>Kiosk — Share AI-Generated Reports and Dashboards Safely</title>
+  <meta name="description" data-i18n-content="page.description" content="Publish AI-generated reports, dashboards, and interactive HTML from Claude Code, Codex, and Cursor as organization-private or public links with sandboxing and watermarks." />
+  <meta property="og:title" data-i18n-content="page.socialTitle" content="Kiosk — Share AI-generated reports and dashboards safely" />
+  <meta property="og:description" data-i18n-content="page.socialDescription" content="Self-hosted publishing layer for AI coding agents with isolated rendering, organization permissions, watermarks, style guides, and native MCP." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://kioskai.dev" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
@@ -65,11 +65,11 @@
         <div>
           <a class="pill" href="https://github.com/du0wen/kiosk/releases/latest" target="_blank" rel="noreferrer">
             <span class="pill-dot"></span>
-            <span data-i18n="hero.badge">Open Source · MIT License · v2.0.1</span>
+            <span><span data-i18n="hero.badge">Open Source · MIT License</span><span data-npm-version-badge hidden></span></span>
           </a>
-          <h1 data-i18n="hero.title">Publish AI-generated HTML with zero-network isolation.</h1>
+          <h1 data-i18n="hero.title">Share AI-generated reports and dashboards safely.</h1>
           <p class="hero-sub" data-i18n="hero.sub">
-            Turn single-file HTML artifacts from Claude Code, Codex, and Cursor into shareable, organization-scoped URLs backed by a single Go binary, strict double-origin CSP sandboxing, full-page watermarks, and native MCP.
+            Publish interactive reports, dashboards, and prototypes from Claude Code, Codex, and Cursor to organization-private links with sandboxed viewing, dynamic watermarks, style guides, and native MCP.
           </p>
           <div class="hero-cta">
             <a class="btn btn-primary" data-app-link href="https://app.kioskai.dev" data-i18n="hero.ctaPrimary">Launch Console</a>
@@ -90,13 +90,13 @@
           <div class="window-card terminal">
             <div class="window-bar">
               <div class="dots"><span></span><span></span><span></span></div>
-              <span>kiosk v2.0.1</span>
+              <span data-npm-version-cli>kiosk</span>
             </div>
             <div class="terminal-body">
               <div><span class="t-accent">$</span> kiosk publish ./q4-revenue-dashboard.html</div>
-              <div class="t-dim" data-i18n="preview.termLine1">Uploading 42.8 KB to Acme Workspace (org-private)...</div>
+              <div class="t-dim" data-i18n="preview.termLine1">Uploading 42.8 KB to Acme Workspace...</div>
               <div><span class="t-green">✓</span> <span data-i18n="preview.termLine2">Published</span> <span class="t-accent">https://app.kioskai.dev/v/k8f2m9p4x1q7</span></div>
-              <div class="t-dim">&nbsp;&nbsp;<span data-i18n="preview.sandbox">sandbox</span> → https://&lt;serve-origin&gt;/p/k8f2m9p4x1q7</div>
+              <div class="t-dim" data-i18n="preview.termLine3">(private to your org — add --public to share publicly)</div>
             </div>
           </div>
 
@@ -113,26 +113,26 @@
               <div class="shell-badges">
                 <span class="mini-badge warm">
                   <span class="mini-badge-dot"></span>
-                  <span data-i18n="preview.shellBadge1">Org-Private · Signed Gate</span>
+                  <span data-i18n="preview.shellBadge1">Org-Private · Watermarked</span>
                 </span>
-                <span class="mini-badge" data-i18n="preview.shellBadge2">CSP: default-src 'none'</span>
+                <span class="mini-badge" data-i18n="preview.shellBadge2">Zero External Tracking</span>
               </div>
               <div class="mock-bars">
                 <div class="mock-metric">
-                  <div class="label" data-i18n="preview.metric1">Server Memory</div>
-                  <div class="val">&lt; 40 MB</div>
+                  <div class="label" data-i18n="preview.metric1">ARR</div>
+                  <div class="val">$4.2M</div>
                 </div>
                 <div class="mock-metric">
-                  <div class="label" data-i18n="preview.metric2">SPA Bundle</div>
-                  <div class="val">33 KB</div>
+                  <div class="label" data-i18n="preview.metric2">Net Retention</div>
+                  <div class="val">118%</div>
                 </div>
                 <div class="mock-metric">
-                  <div class="label" data-i18n="preview.metric3">Outbound Calls</div>
-                  <div class="val">0</div>
+                  <div class="label" data-i18n="preview.metric3">Active Teams</div>
+                  <div class="val">64</div>
                 </div>
                 <div class="mock-metric">
-                  <div class="label" data-i18n="preview.metric4">Export Formats</div>
-                  <div class="val">5</div>
+                  <div class="label" data-i18n="preview.metric4">QoQ Growth</div>
+                  <div class="val">+38%</div>
                 </div>
               </div>
             </div>
@@ -145,9 +145,9 @@
       <div class="container">
         <div class="section-head">
           <div class="section-kicker" data-i18n="features.kicker">Capabilities</div>
-          <h2 data-i18n="features.title">Re-engineered in Go for calm, reliable self-hosting</h2>
+          <h2 data-i18n="features.title">Built for calm, secure team sharing</h2>
           <p data-i18n="features.sub">
-            Move generated dashboards, reports, and interactive prototypes out of local chats without exposing your domain to XSS, cookie theft, or heavy runtime overhead.
+            Move generated dashboards, reports, and interactive prototypes out of local chats into a workspace your team can trust.
           </p>
         </div>
 
@@ -158,32 +158,19 @@
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
               </svg>
             </div>
-            <h3 data-i18n="f1.title">Double-Origin &amp; Zero-Network CSP</h3>
-            <p data-i18n="f1.desc">Console sessions are locked to APP_ORIGIN via __Host- cookies. User HTML runs on an isolated SERVE_ORIGIN inside sandboxed iframes blocking all outbound network requests.</p>
+            <h3 data-i18n="f1.title">Isolated by Default</h3>
+            <p data-i18n="f1.desc">Every shared page renders in an isolated sandbox with external network calls blocked, protecting your workspace from untrusted scripts and tracking.</p>
           </article>
 
           <article class="feature-card">
             <div class="feature-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="4 17 10 11 4 5"></polyline>
-                <line x1="12" y1="19" x2="20" y2="19"></line>
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
               </svg>
             </div>
-            <h3 data-i18n="f2.title">Single-Binary Go Server &amp; CLI</h3>
-            <p data-i18n="f2.desc">kioskd embeds a 33 KB zero-framework TypeScript SPA and SQL migrations into one static binary; kiosk CLI ships native builds for macOS, Linux, and Windows.</p>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-              </svg>
-            </div>
-            <h3 data-i18n="f3.title">Stateless MCP &amp; OpenAPI 3.0.3</h3>
-            <p data-i18n="f3.desc">Connect Claude Desktop, Claude Code, Cursor, or Codex directly to POST /mcp with scoped API tokens, backed by a single frozen OpenAPI 3.0.3 contract.</p>
+            <h3 data-i18n="f2.title">Team Access &amp; Watermarks</h3>
+            <p data-i18n="f2.desc">Pages stay organization-private by default, with viewer-traceable full-page or footer watermarks enforced across online viewing and exports.</p>
           </article>
 
           <article class="feature-card">
@@ -195,8 +182,19 @@
                 <line x1="16" y1="17" x2="8" y2="17"></line>
               </svg>
             </div>
-            <h3 data-i18n="f4.title">Org Templates &amp; Full-Page Watermarks</h3>
-            <p data-i18n="f4.desc">Curate versioned HTML style templates with one-click rollback, customize organization branding, and enforce tamper-resistant diagonal viewer watermarks.</p>
+            <h3 data-i18n="f3.title">Style Guides for AI Agents</h3>
+            <p data-i18n="f3.desc">Curate versioned Markdown style guides with one-click rollback so coding agents follow your team’s visual standards whenever requested.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="4 17 10 11 4 5"></polyline>
+                <line x1="12" y1="19" x2="20" y2="19"></line>
+              </svg>
+            </div>
+            <h3 data-i18n="f4.title">Native MCP &amp; CLI Workflow</h3>
+            <p data-i18n="f4.desc">Connect Claude Desktop, Claude Code, Cursor, or Codex via browser OAuth or API tokens, and update the same share URL in place as files iterate.</p>
           </article>
 
           <article class="feature-card">
@@ -207,8 +205,8 @@
                 <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
               </svg>
             </div>
-            <h3 data-i18n="f5.title">Multi-Backend Storage &amp; Recycle Bin</h3>
-            <p data-i18n="f5.desc">Configure Local Disk, S3, Cloudflare R2, MinIO, or Vercel Blob online with AES-256-GCM credential encryption, live object migration, and soft-delete recovery.</p>
+            <h3 data-i18n="f5.title">Lightweight Self-Hosting</h3>
+            <p data-i18n="f5.desc">Deploy a single lightweight binary with built-in console, flexible local or S3-compatible storage, version history, and recycle-bin recovery.</p>
           </article>
 
           <article class="feature-card">
@@ -219,8 +217,8 @@
                 <line x1="12" y1="15" x2="12" y2="3"></line>
               </svg>
             </div>
-            <h3 data-i18n="f6.title">Optional Air-Gapped Renderer</h3>
-            <p data-i18n="f6.desc">Export Markdown and self-contained HTML natively in Go with zero external dependencies, or enable the isolated Playwright profile for pixel-accurate PDF, PNG, and JPEG.</p>
+            <h3 data-i18n="f6.title">Multi-Format Export</h3>
+            <p data-i18n="f6.desc">Export any page to clean Markdown or standalone HTML out of the box, or enable optional PDF, PNG, and JPEG rendering.</p>
           </article>
         </div>
       </div>
@@ -229,22 +227,22 @@
     <section id="security" class="section">
       <div class="container">
         <div class="section-head">
-          <div class="section-kicker" data-i18n="arch.kicker">Security Architecture</div>
+          <div class="section-kicker" data-i18n="arch.kicker">Security Model</div>
           <h2 data-i18n="arch.title">Defense-in-depth isolation by default</h2>
           <p data-i18n="arch.sub">
-            Arbitrary AI-generated HTML never shares an origin, cookie jar, or outbound network surface with your workspace console.
+            Generated HTML never shares cookies, credentials, or outbound network access with your workspace console.
           </p>
         </div>
 
         <div class="arch-grid">
           <div class="arch-card">
-            <span class="arch-domain">APP_ORIGIN · app.kioskai.dev</span>
-            <h3 data-i18n="arch.appTitle">Console, API &amp; Branded Shell</h3>
+            <span class="arch-domain" data-i18n="arch.appDomain">Workspace &amp; Access</span>
+            <h3 data-i18n="arch.appTitle">Permissions, Viewer &amp; Exports</h3>
             <ul class="arch-list">
-              <li data-i18n="arch.app1">Embedded zero-framework SPA, OIDC/password auth, and multi-org RBAC</li>
-              <li data-i18n="arch.app2">__Host- session cookies strictly bound to APP_ORIGIN</li>
-              <li data-i18n="arch.app3">OpenAPI 3.0.3 REST endpoints, stateless /mcp, and /v/{id} branded viewer</li>
-              <li data-i18n="arch.app4">Mints short-lived HMAC serve tokens for organization-private pages</li>
+              <li data-i18n="arch.app1">Role-based organization access, invitations, and audit logs</li>
+              <li data-i18n="arch.app2">Branded viewer with fullscreen reading and policy-gated exports</li>
+              <li data-i18n="arch.app3">Short-lived page-bound access gates for private shares</li>
+              <li data-i18n="arch.app4">Browser OAuth and scoped tokens for CLI and MCP agents</li>
             </ul>
           </div>
 
@@ -255,17 +253,17 @@
                 <polyline points="12 5 19 12 12 19"></polyline>
               </svg>
             </div>
-            <span data-i18n="arch.bridge">Sandboxed iframe + HMAC Token</span>
+            <span data-i18n="arch.bridge">Isolated Sandbox</span>
           </div>
 
           <div class="arch-card isolated">
-            <span class="arch-domain" data-i18n="arch.serveDomain">SERVE_ORIGIN · isolated domain</span>
-            <h3 data-i18n="arch.serveTitle">Stateless Zero-Network Serving</h3>
+            <span class="arch-domain" data-i18n="arch.serveDomain">Content Sandbox</span>
+            <h3 data-i18n="arch.serveTitle">Zero-Network Rendering</h3>
             <ul class="arch-list">
-              <li data-i18n="arch.serve1">Separate origin with zero cookies and zero persistent browser storage</li>
-              <li data-i18n="arch.serve2">Strict CSP: default-src 'none'; connect-src 'none'; form-action 'none'</li>
-              <li data-i18n="arch.serve3">Verifies signed HMAC token gate before serving organization-private HTML</li>
-              <li data-i18n="arch.serve4">Physically isolated from console credentials, API tokens, and admin routes</li>
+              <li data-i18n="arch.serve1">Runs on an isolated domain with zero cookies or local storage</li>
+              <li data-i18n="arch.serve2">Blocks external scripts, trackers, and outbound network calls</li>
+              <li data-i18n="arch.serve3">Embed-only rendering with server-enforced viewer watermarks</li>
+              <li data-i18n="arch.serve4">Physically separated from account sessions and admin controls</li>
             </ul>
           </div>
         </div>

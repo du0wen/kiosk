@@ -30,7 +30,7 @@ Kiosk v2 replaces the Next.js server and Rust CLI with separable Go-first compon
 | Origin | Routes | Security |
 |---|---|---|
 | `APP_ORIGIN` | Console, `/api/*`, branded viewer at `/v/<id>`, and `/mcp` | Host-only `__Host-` session cookie with `Path=/; Secure; HttpOnly; SameSite=Lax` |
-| `SERVE_ORIGIN` | Raw HTML at `/p/<id>` | Cookie-free serving with a strict CSP that blocks outbound requests. Organization-private pages also require a short-lived signed serve token in `?k=`. |
+| `SERVE_ORIGIN` | Embed-only render endpoint (`/p/<id>`) | Cookie-free serving with strict CSP (`connect-src 'none'`, `frame-ancestors <APP_ORIGIN>`). Requires a 60s page-bound `?k=` serve-token minted by `/v/<id>` or `/view`, redirects top-level `document` navigation back to `/v/<id>`, and injects watermarks server-side. |
 
 The built-in `/v/<id>` viewer works when the console is absent. It applies organization branding and embeds the rendered page in a sandboxed iframe, minting a serve token when needed. A custom frontend can use `GET /api/v1/pages/{id}/view` to build its own viewer.
 

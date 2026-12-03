@@ -446,7 +446,7 @@ func (s *Service) GetPageView(ctx context.Context, rawSessionToken, publicID str
 	st := s.loadEffectiveOrgSettings(ctx, q, page.OrganizationID)
 
 	rawURL := s.PageRawURL(publicID)
-	srcURL := rawURL
+	viewerID := ""
 	viewerEmail := ""
 
 	if page.Visibility != "public" {
@@ -460,10 +460,11 @@ func (s *Service) GetPageView(ctx context.Context, rawSessionToken, publicID str
 		}); mErr != nil {
 			return nil, Forbidden("You do not have access to this page")
 		}
+		viewerID = caller.UserID
 		viewerEmail = caller.UserEmail
-		k := auth.SignServeToken(cfg.AuthSecret, db.UUIDString(page.OrganizationID), caller.UserID, 2*time.Minute)
-		srcURL = rawURL + "?k=" + url.QueryEscape(k)
 	}
+	k := auth.SignServeToken(cfg.AuthSecret, db.UUIDString(page.OrganizationID), publicID, viewerID, viewerEmail, 60*time.Second)
+	srcURL := rawURL + "?k=" + url.QueryEscape(k)
 
 	themeColor := "#c96442"
 	if st.ThemeColor.Valid && st.ThemeColor.String != "" {
@@ -496,11 +497,17 @@ func (s *Service) GetPageView(ctx context.Context, rawSessionToken, publicID str
 }
 
 type RawServedPage struct {
-	ID             pgtype.UUID
-	OrganizationID string
-	Visibility     string
-	ContentHash    string
-	ContentID      pgtype.UUID
+	ID                     pgtype.UUID
+	OrganizationID         string
+	OrgName                string
+	Visibility             string
+	ContentHash            string
+	ContentID              pgtype.UUID
+	WatermarkMode          string
+	WatermarkScope         string
+	ExportWatermark        string
+	WatermarkIncludeViewer bool
+	WatermarkOpacity       int
 }
 
 func (s *Service) LookupServingPage(ctx context.Context, publicID string) (*RawServedPage, *Error) {
@@ -512,12 +519,23 @@ func (s *Service) LookupServingPage(ctx context.Context, publicID string) (*RawS
 	if err != nil {
 		return nil, NotFound("Page not found")
 	}
+	orgName := "Kiosk"
+	if org, oErr := q.GetOrganizationByID(ctx, p.OrganizationID); oErr == nil && strings.TrimSpace(org.Name) != "" {
+		orgName = org.Name
+	}
+	st := s.loadEffectiveOrgSettings(ctx, q, p.OrganizationID)
 	return &RawServedPage{
-		ID:             p.ID,
-		OrganizationID: db.UUIDString(p.OrganizationID),
-		Visibility:     p.Visibility,
-		ContentHash:    textVal(p.ContentHash),
-		ContentID:      p.CurrentContentID,
+		ID:                     p.ID,
+		OrganizationID:         db.UUIDString(p.OrganizationID),
+		OrgName:                orgName,
+		Visibility:             p.Visibility,
+		ContentHash:            textVal(p.ContentHash),
+		ContentID:              p.CurrentContentID,
+		WatermarkMode:          st.WatermarkMode,
+		WatermarkScope:         st.WatermarkScope,
+		ExportWatermark:        textVal(st.ExportWatermark),
+		WatermarkIncludeViewer: st.WatermarkIncludeViewer,
+		WatermarkOpacity:       int(st.WatermarkOpacity),
 	}, nil
 }
 
@@ -634,9 +652,10 @@ func (s *Service) ExportPage(ctx context.Context, caller *auth.Caller, publicID,
 		Scope:         st.WatermarkScope,
 		Text:          textVal(st.ExportWatermark),
 		OrgName:       org.Name,
-		IncludeViewer: false,
+		IncludeViewer: st.WatermarkIncludeViewer,
 		OpacityPct:    int(st.WatermarkOpacity),
 		Visibility:    page.Visibility,
+		ViewerEmail:   caller.UserEmail,
 	})
 	res, rErr := RenderExportPayload(ctx, s.Renderer(), page.PublicID, textVal(page.Title), htmlContent, format, wm)
 	if rErr != nil {
@@ -658,41 +677,55 @@ type StarterTemplate struct {
 	Category         string
 	Description      string
 	PromptGuidelines string
-	HTML             string
 }
 
 var StarterTemplates = []StarterTemplate{
 	{
-		Slug:             "exec-report",
-		Name:             "Executive Report",
-		Category:         "report",
-		Description:      "Clean executive summary report layout",
-		PromptGuidelines: "Place KPI cards at the top followed by concise narrative sections.",
-		HTML:             "<!doctype html><html><head><meta charset=\"utf-8\"><title>{{ TITLE }}</title><style>body{max-width:860px;margin:2rem auto;font-family:system-ui,sans-serif;line-height:1.6;padding:0 1rem}</style></head><body>{{ CONTENT }}</body></html>",
+		Slug:        "exec-report",
+		Name:        "Executive Report",
+		Category:    "report",
+		Description: "Editorial executive summary report layout and visual system",
+		PromptGuidelines: `# Executive Report Style Guide
+
+## Palette & Tokens
+- Background: ` + "`#faf9f5`" + ` (warm paper) with ` + "`#ffffff`" + ` elevated cards and ` + "`#ded9ce`" + ` 1px hairline borders.
+- Ink: ` + "`#141413`" + ` primary text, ` + "`#5e5d59`" + ` secondary text, ` + "`#87867f`" + ` muted captions.
+- Accent: ` + "`#c96442`" + ` terracotta for key callouts and primary chart series; ` + "`#2f6f4e`" + ` positive, ` + "`#b45309`" + ` warning.
+
+## Typography & Layout
+- Headings: serif display (` + "`Newsreader, Georgia, 'Songti SC', serif`" + `), tight tracking, clear hierarchy.
+- Body & UI: sans-serif (` + "`'Plus Jakarta Sans', Inter, system-ui, 'PingFang SC', sans-serif`" + `), 16px base, ` + "`line-height: 1.6`" + `, tabular numerals (` + "`font-variant-numeric: tabular-nums`" + `).
+- Single centered reading column (` + "`max-width: 860px`" + `), generous vertical rhythm (` + "`padding: 40px 24px`" + `).
+
+## Structure & Constraints
+- Lead with a crisp title block, date/author metadata, and a 3–4 card KPI summary row before narrative sections.
+- Use concise bulleted takeaways, clean tables with subtle row dividers, and inline SVG charts where helpful.
+- Must be 100% self-contained HTML (inline CSS/JS/SVG only; no external network fonts, scripts, or images).`,
 	},
 	{
-		Slug:             "kpi-dashboard",
-		Name:             "KPI Dashboard",
-		Category:         "dashboard",
-		Description:      "Responsive metric grid layout",
-		PromptGuidelines: "Render key metrics in semantic cards and self-contained SVG charts.",
-		HTML:             "<!doctype html><html><head><meta charset=\"utf-8\"><title>{{ TITLE }}</title><style>body{margin:1.5rem;font-family:system-ui,sans-serif;background:#f8fafc}</style></head><body>{{ CONTENT }}</body></html>",
+		Slug:        "kpi-dashboard",
+		Name:        "KPI Dashboard",
+		Category:    "dashboard",
+		Description: "Responsive metric grid and data visualization style guide",
+		PromptGuidelines: `# KPI Dashboard Style Guide
+
+## Palette & Tokens
+- Canvas: ` + "`#f8fafc`" + ` cool neutral surface, ` + "`#ffffff`" + ` cards with ` + "`1px solid #e2e8f0`" + ` border and ` + "`12px`" + ` radius.
+- Ink: ` + "`#0f172a`" + ` primary, ` + "`#475569`" + ` labels, ` + "`#94a3b8`" + ` gridlines.
+- Series colors: ` + "`#2563eb`" + ` primary, ` + "`#0d9488`" + ` secondary, ` + "`#f59e0b`" + ` tertiary, ` + "`#dc2626`" + ` alert.
+
+## Layout & Components
+- Responsive CSS Grid (` + "`max-width: 1200px`" + `, ` + "`gap: 16px`" + `) with a 4-column top KPI strip collapsing gracefully on mobile.
+- Each KPI card shows metric label, large tabular value, and delta badge (percentage + directional indicator).
+- Render charts as crisp, responsive inline SVGs with clear axis labels, legends, and hover tooltips where appropriate.
+
+## Constraints
+- Keep density balanced: avoid wall-of-text paragraphs inside dashboard cards.
+- Must be 100% self-contained HTML (inline CSS/JS/SVG only; no external CDN assets or fetch calls).`,
 	},
 }
 
-var (
-	tplTitleRe   = regexp.MustCompile(`\{\{\s*TITLE\s*\}\}`)
-	tplContentRe = regexp.MustCompile(`\{\{\s*CONTENT\s*\}\}`)
-	tplSlugRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-)
-
-func ApplyTemplateShell(templateHTML, bodyHTML, title string) string {
-	out := tplTitleRe.ReplaceAllString(templateHTML, title)
-	if tplContentRe.MatchString(out) {
-		return tplContentRe.ReplaceAllString(out, bodyHTML)
-	}
-	return out + "\n" + bodyHTML
-}
+var tplSlugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 func isValidTemplateCategory(c string) bool {
 	switch c {
@@ -743,7 +776,6 @@ func (s *Service) GetTemplate(ctx context.Context, caller *auth.Caller, slug str
 	if err != nil {
 		return nil, NotFound("Template not found")
 	}
-	contentID := tpl.CurrentContentID
 	verNum := tpl.CurrentVersion
 	guidelines := tpl.PromptGuidelines
 	if version != nil {
@@ -753,13 +785,8 @@ func (s *Service) GetTemplate(ctx context.Context, caller *auth.Caller, slug str
 		if vErr != nil {
 			return nil, NotFound("Template version not found")
 		}
-		contentID = vRow.ContentID
 		verNum = vRow.VersionNumber
 		guidelines = vRow.PromptGuidelines
-	}
-	htmlBody, cErr := s.GetHTMLContent(ctx, contentID)
-	if cErr != nil {
-		return nil, cErr
 	}
 	return map[string]any{
 		"id":               db.UUIDString(tpl.ID),
@@ -767,10 +794,9 @@ func (s *Service) GetTemplate(ctx context.Context, caller *auth.Caller, slug str
 		"name":             tpl.Name,
 		"category":         tpl.Category,
 		"description":      textPtr(tpl.Description),
-		"promptGuidelines": textPtr(guidelines),
+		"promptGuidelines": textVal(guidelines),
 		"version":          verNum,
 		"isDefault":        tpl.IsDefault,
-		"html":             htmlBody,
 		"updatedAt":        tpl.UpdatedAt,
 	}, nil
 }
@@ -781,7 +807,6 @@ type TemplateInput struct {
 	Category         string
 	Description      string
 	PromptGuidelines string
-	HTML             string
 	IsDefault        bool
 	ChangeNote       string
 }
@@ -795,14 +820,10 @@ func (s *Service) CreateTemplate(ctx context.Context, caller *auth.Caller, in Te
 		return nil, Forbidden("Insufficient permissions")
 	}
 	slug := strings.ToLower(strings.TrimSpace(in.Slug))
-	if !tplSlugRe.MatchString(slug) || strings.TrimSpace(in.Name) == "" || !isValidTemplateCategory(in.Category) {
-		return nil, BadRequest("Valid slug, name, and category are required")
+	if !tplSlugRe.MatchString(slug) || strings.TrimSpace(in.Name) == "" || !isValidTemplateCategory(in.Category) || strings.TrimSpace(in.PromptGuidelines) == "" {
+		return nil, BadRequest("Valid slug, name, category, and promptGuidelines are required")
 	}
 	oid, _ := db.ParseUUID(caller.OrganizationID)
-	pc, cErr := s.PutHTMLContent(ctx, oid, []byte(in.HTML))
-	if cErr != nil {
-		return nil, cErr
-	}
 	uid, _ := db.ParseUUID(caller.UserID)
 	tpl, err := q.CreateOrgTemplate(ctx, sqlc.CreateOrgTemplateParams{
 		ID:               db.NewPGUUIDv7(),
@@ -812,7 +833,7 @@ func (s *Service) CreateTemplate(ctx context.Context, caller *auth.Caller, in Te
 		Category:         in.Category,
 		Description:      pgText(in.Description),
 		PromptGuidelines: pgText(in.PromptGuidelines),
-		CurrentContentID: pc.ID,
+		CurrentContentID: pgtype.UUID{},
 		IsDefault:        in.IsDefault,
 		CreatedBy:        uid,
 	})
@@ -823,7 +844,7 @@ func (s *Service) CreateTemplate(ctx context.Context, caller *auth.Caller, in Te
 		ID:               db.NewPGUUIDv7(),
 		TemplateID:       tpl.ID,
 		VersionNumber:    1,
-		ContentID:        pc.ID,
+		ContentID:        pgtype.UUID{},
 		PromptGuidelines: tpl.PromptGuidelines,
 		ChangeNote:       pgText(in.ChangeNote),
 		CreatedBy:        uid,
@@ -840,14 +861,10 @@ func (s *Service) UpdateTemplate(ctx context.Context, caller *auth.Caller, slug 
 	if !auth.Can(caller.Role, auth.PermOrgUpdate, false) {
 		return nil, Forbidden("Insufficient permissions")
 	}
-	if strings.TrimSpace(in.Name) == "" || !isValidTemplateCategory(in.Category) {
-		return nil, BadRequest("Valid name and category are required")
+	if strings.TrimSpace(in.Name) == "" || !isValidTemplateCategory(in.Category) || strings.TrimSpace(in.PromptGuidelines) == "" {
+		return nil, BadRequest("Valid name, category, and promptGuidelines are required")
 	}
 	oid, _ := db.ParseUUID(caller.OrganizationID)
-	pc, cErr := s.PutHTMLContent(ctx, oid, []byte(in.HTML))
-	if cErr != nil {
-		return nil, cErr
-	}
 	uid, _ := db.ParseUUID(caller.UserID)
 	updated, err := q.UpdateOrgTemplate(ctx, sqlc.UpdateOrgTemplateParams{
 		OrganizationID:   oid,
@@ -856,7 +873,7 @@ func (s *Service) UpdateTemplate(ctx context.Context, caller *auth.Caller, slug 
 		Category:         in.Category,
 		Description:      pgText(in.Description),
 		PromptGuidelines: pgText(in.PromptGuidelines),
-		CurrentContentID: pc.ID,
+		CurrentContentID: pgtype.UUID{},
 		IsDefault:        in.IsDefault,
 		UpdatedBy:        uid,
 	})
@@ -867,7 +884,7 @@ func (s *Service) UpdateTemplate(ctx context.Context, caller *auth.Caller, slug 
 		ID:               db.NewPGUUIDv7(),
 		TemplateID:       updated.ID,
 		VersionNumber:    updated.CurrentVersion,
-		ContentID:        pc.ID,
+		ContentID:        pgtype.UUID{},
 		PromptGuidelines: updated.PromptGuidelines,
 		ChangeNote:       pgText(in.ChangeNote),
 		CreatedBy:        uid,
@@ -932,16 +949,11 @@ func (s *Service) RestoreTemplateVersion(ctx context.Context, caller *auth.Calle
 	if err != nil {
 		return nil, NotFound("Template version not found")
 	}
-	htmlBody, cErr := s.GetHTMLContent(ctx, ver.ContentID)
-	if cErr != nil {
-		return nil, cErr
-	}
 	return s.UpdateTemplate(ctx, caller, slug, TemplateInput{
 		Name:             tpl.Name,
 		Category:         tpl.Category,
 		Description:      textVal(tpl.Description),
 		PromptGuidelines: textVal(ver.PromptGuidelines),
-		HTML:             htmlBody,
 		IsDefault:        tpl.IsDefault,
 		ChangeNote:       fmt.Sprintf("Restored from v%d", verNum),
 	})
@@ -972,9 +984,8 @@ func (s *Service) ImportStarters(ctx context.Context, caller *auth.Caller) (int,
 			Category:         st.Category,
 			Description:      st.Description,
 			PromptGuidelines: st.PromptGuidelines,
-			HTML:             st.HTML,
-			IsDefault:        true,
-			ChangeNote:       "Imported built-in starter template",
+			IsDefault:        false,
+			ChangeNote:       "Imported built-in starter style guide",
 		}); cErr == nil {
 			imported++
 		}

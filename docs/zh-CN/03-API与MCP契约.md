@@ -6,6 +6,8 @@
 
 唯一契约源：[api/openapi.yaml](../../api/openapi.yaml)（冻结为 **OpenAPI `3.0.3`**，兼顾 `oapi-codegen` 与前端 `openapi-typescript` 生成器）。
 
+Go SDK 和 CLI 的无请求体 GET 操作在 TLS 握手阶段遇到 EOF 或 unexpected EOF 时会自动重试一次。写操作不使用此重试机制。
+
 ### 统一错误响应
 所有非 2xx JSON 错误统一采用如下信封格式：
 ```json
@@ -24,7 +26,7 @@
 3. `orgs`：`/api/v1/orgs`（列表/创建/切换活跃组织/重命名/删除/所有权转让）、成员管理与 `/api/v1/invitations/{invitationId}`
 4. `pages`：`/api/v1/pages`（`POST` 接收 `text/html` + `X-Kiosk-Title` / `X-Kiosk-Visibility`；`GET` 同时支持 CLI `cursor` 与控制台多维筛选排序）、`/api/v1/pages/{id}`、`/export`、`/view`、`/versions`
 5. `tokens`：`/api/v1/tokens`（列表、创建、吊销）
-6. `templates`：`/api/v1/templates`、`POST /api/v1/templates/import-starters`、`/api/v1/templates/{slug}` 及版本恢复
+6. `templates`：`/api/v1/templates`、`POST /api/v1/templates/import-starters`、`/api/v1/templates/{slug}` 及版本恢复（存储与返回纯 Markdown 风格规范 `promptGuidelines`）
 7. `settings`：`GET/PATCH /api/v1/settings`（品牌、水印、安全策略与配额用量）
 8. `audit`：`GET /api/v1/audit-logs`、`POST /api/v1/reports`（公开限流举报）
 9. `admin`：`/api/admin/{readiness,signup-policy,unpublish,reports}`、`/api/admin/pages/{deleted,{id}/restore}`（跨工作区软删除与封禁页面回收站及恢复）与 `/api/admin/storage/{profiles,migrations}`
@@ -38,9 +40,9 @@
 
 | 端点 | 承载包 | 说明 |
 |---|---|---|
-| `GET /p/{id}` | `internal/server/serving` | 挂载于 `SERVE_ORIGIN`，返回裸 HTML，强制 0 Cookie 与禁止外联的严格 CSP |
+| `GET /p/{id}` | `internal/server/serving` | 挂载于 `SERVE_ORIGIN` 的受控内嵌渲染端点（0 Cookie、`frame-ancestors <APP_ORIGIN>`、严格 CSP）；需携带 60s 单页绑定 `?k=`，顶层 `document` 直访 302 回 `/v/{id}`，响应体服务端强制注入水印 |
 | `GET /v/{id}` | `internal/server/serving` | 挂载于 `APP_ORIGIN`，返回内置轻量品牌预览外壳 HTML |
-| `POST /mcp` | `internal/server/mcp` | 无状态 Streamable HTTP JSON-RPC 2.0，复用 `kiosk_api_` Bearer Token 与 `service/` 用例层 |
+| `POST /mcp` | `internal/server/mcp` | 无状态 Streamable HTTP JSON-RPC 2.0，复用 `kiosk_api_` Bearer Token 与 `service/` 用例层；提供 `publish_page`、`list_pages`、`get_page`、`set_page_visibility`、`delete_page`、`list_templates`、`get_template`、`whoami` |
 
 ### MCP OAuth 发现与域名
 

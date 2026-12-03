@@ -142,7 +142,6 @@ type TemplateSummary struct {
 
 type TemplateDetail struct {
 	TemplateSummary
-	HTML string `json:"html"`
 }
 
 type APITokenItem struct {

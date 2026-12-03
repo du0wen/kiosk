@@ -287,6 +287,42 @@ func (h *Handler) handleToolCall(w http.ResponseWriter, r *http.Request, id any,
 		}
 		toolOK(map[string]any{"id": args.PageID, "deleted": true})
 
+	case "list_templates":
+		if !auth.HasScope(caller.Scopes, "pages:read") {
+			toolErr("Token lacks pages:read scope")
+			return
+		}
+		var args struct {
+			Category string `json:"category"`
+		}
+		_ = json.Unmarshal(call.Arguments, &args)
+		res, err := h.svc.ListTemplates(ctx, caller, args.Category)
+		if err != nil {
+			toolErr(err.Message)
+			return
+		}
+		toolOK(map[string]any{"templates": res})
+
+	case "get_template":
+		if !auth.HasScope(caller.Scopes, "pages:read") {
+			toolErr("Token lacks pages:read scope")
+			return
+		}
+		var args struct {
+			Slug    string `json:"slug"`
+			Version *int   `json:"version"`
+		}
+		if err := json.Unmarshal(call.Arguments, &args); err != nil || strings.TrimSpace(args.Slug) == "" {
+			toolErr("Template slug is required")
+			return
+		}
+		res, err := h.svc.GetTemplate(ctx, caller, strings.TrimSpace(args.Slug), args.Version)
+		if err != nil {
+			toolErr(err.Message)
+			return
+		}
+		toolOK(res)
+
 	default:
 		writeRPCError(w, http.StatusOK, id, -32602, "Unknown tool: "+call.Name)
 	}
@@ -346,6 +382,28 @@ var toolDefinitions = []map[string]any{
 			"type":       "object",
 			"required":   []string{"pageId"},
 			"properties": map[string]any{"pageId": map[string]any{"type": "string"}},
+		},
+	},
+	{
+		"name":        "list_templates",
+		"description": "List organization Markdown style guideline templates (call only when the user asks to follow an organization template).",
+		"inputSchema": map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"category": map[string]any{"type": "string", "enum": []string{"report", "proposal", "dashboard", "doc", "deck", "custom"}},
+			},
+		},
+	},
+	{
+		"name":        "get_template",
+		"description": "Fetch a specific organization Markdown style guideline template by slug.",
+		"inputSchema": map[string]any{
+			"type":     "object",
+			"required": []string{"slug"},
+			"properties": map[string]any{
+				"slug":    map[string]any{"type": "string"},
+				"version": map[string]any{"type": "integer", "minimum": 1},
+			},
 		},
 	},
 	{

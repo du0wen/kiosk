@@ -3,14 +3,18 @@ package client
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -53,6 +57,29 @@ func (c *Client) httpClient() *http.Client {
 		return c.HTTPClient
 	}
 	return http.DefaultClient
+}
+
+func (c *Client) do(req *http.Request) (*http.Response, error) {
+	httpClient := c.httpClient()
+	if req.Method != http.MethodGet || req.Body != nil {
+		return httpClient.Do(req)
+	}
+
+	var handshakeEOF atomic.Bool
+	ctx := httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
+			handshakeEOF.Store(isEOF(err))
+		},
+	})
+	resp, err := httpClient.Do(req.WithContext(ctx))
+	if resp == nil && isEOF(err) && handshakeEOF.Load() && req.Context().Err() == nil {
+		return httpClient.Do(req)
+	}
+	return resp, err
+}
+
+func isEOF(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 }
 
 func decodeAPIError(resp *http.Response) error {
@@ -108,7 +135,7 @@ func (c *Client) doJSON(ctx context.Context, method, path string, reqBody any, h
 		}
 	}
 
-	resp, err := c.httpClient().Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return err
 	}
@@ -263,7 +290,7 @@ func (c *Client) ExportPage(ctx context.Context, id, format string) (*ExportResu
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
-	resp, err := c.httpClient().Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, err
 	}

@@ -49,13 +49,19 @@ func TestAPITokenAndScopes(t *testing.T) {
 
 func TestServeTokenSignAndVerify(t *testing.T) {
 	secret := "test-auth-secret-32-bytes-minimum"
-	token := auth.SignServeToken(secret, "org-123", "user-456", 2*time.Minute)
+	token := auth.SignServeToken(secret, "org-123", "page-abc123", "user-456", "alice@acme.com", 60*time.Second)
 	claims, ok := auth.VerifyServeToken(secret, token)
-	if !ok || claims.OrgID != "org-123" || claims.UserID != "user-456" {
+	if !ok || claims.OrgID != "org-123" || claims.PageID != "page-abc123" || claims.UserID != "user-456" || claims.ViewerEmail != "alice@acme.com" {
 		t.Fatalf("VerifyServeToken = %+v, ok = %v", claims, ok)
 	}
 
-	expired := auth.SignServeToken(secret, "org-123", "user-456", -1*time.Second)
+	anonToken := auth.SignServeToken(secret, "org-123", "page-pub456", "", "", 60*time.Second)
+	anonClaims, ok := auth.VerifyServeToken(secret, anonToken)
+	if !ok || anonClaims.OrgID != "org-123" || anonClaims.PageID != "page-pub456" || anonClaims.UserID != "" {
+		t.Fatalf("anonymous VerifyServeToken = %+v, ok = %v", anonClaims, ok)
+	}
+
+	expired := auth.SignServeToken(secret, "org-123", "page-abc123", "user-456", "alice@acme.com", -1*time.Second)
 	if _, ok := auth.VerifyServeToken(secret, expired); ok {
 		t.Error("expected expired serve token to fail")
 	}

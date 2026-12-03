@@ -2,8 +2,13 @@ package client
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httptrace"
+	"strings"
 	"testing"
 )
 
@@ -64,5 +69,52 @@ func TestListOrgs(t *testing.T) {
 	}
 	if orgs[1].Slug != "beta" || orgs[1].IsActive || orgs[1].Role != "member" {
 		t.Fatalf("unexpected second org: %+v", orgs[1])
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return fn(req)
+}
+
+func TestTLSHandshakeRetry(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		method    string
+		handshake bool
+		failure   error
+		failures  int
+		attempts  int
+	}{
+		{"read EOF", http.MethodGet, true, io.EOF, 1, 2},
+		{"read unexpected EOF", http.MethodGet, true, io.ErrUnexpectedEOF, 1, 2},
+		{"persistent EOF", http.MethodGet, true, io.EOF, 2, 2},
+		{"post-handshake EOF", http.MethodGet, false, io.EOF, 1, 1},
+		{"other handshake error", http.MethodGet, true, errors.New("certificate rejected"), 1, 1},
+		{"write", http.MethodPost, true, io.EOF, 1, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := New("https://example.test")
+			attempts := 0
+			c.HTTPClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+				attempts++
+				if attempts <= tt.failures {
+					trace := httptrace.ContextClientTrace(req.Context())
+					if tt.handshake && trace != nil && trace.TLSHandshakeDone != nil {
+						trace.TLSHandshakeDone(tls.ConnectionState{}, tt.failure)
+					}
+					return nil, tt.failure
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}"))}, nil
+			})
+			err := c.doJSON(context.Background(), tt.method, "/test", nil, nil, nil)
+			if attempts != tt.attempts {
+				t.Errorf("attempts = %d, want %d", attempts, tt.attempts)
+			}
+			if (err == nil) != (tt.attempts > tt.failures) {
+				t.Errorf("unexpected error result: %v", err)
+			}
+		})
 	}
 }

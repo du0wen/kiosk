@@ -101,19 +101,23 @@ func HasScope(scopes []string, required string) bool {
 }
 
 type ServeTokenClaims struct {
-	OrgID  string `json:"o"`
-	UserID string `json:"u"`
-	ExpMs  int64  `json:"e"`
+	OrgID       string `json:"o"`
+	PageID      string `json:"p"`
+	UserID      string `json:"u,omitempty"`
+	ViewerEmail string `json:"m,omitempty"`
+	ExpMs       int64  `json:"e"`
 }
 
-func SignServeToken(secret, orgID, userID string, ttl time.Duration) string {
+func SignServeToken(secret, orgID, pageID, userID, viewerEmail string, ttl time.Duration) string {
 	if ttl == 0 {
-		ttl = 2 * time.Minute
+		ttl = 60 * time.Second
 	}
 	raw, _ := json.Marshal(ServeTokenClaims{
-		OrgID:  orgID,
-		UserID: userID,
-		ExpMs:  time.Now().Add(ttl).UnixMilli(),
+		OrgID:       orgID,
+		PageID:      pageID,
+		UserID:      userID,
+		ViewerEmail: viewerEmail,
+		ExpMs:       time.Now().Add(ttl).UnixMilli(),
 	})
 	b64 := base64.RawURLEncoding.EncodeToString(raw)
 	mac := hmac.New(sha256.New, []byte(secret))
@@ -143,7 +147,7 @@ func VerifyServeToken(secret, token string) (ServeTokenClaims, bool) {
 	if err := json.Unmarshal(raw, &claims); err != nil {
 		return ServeTokenClaims{}, false
 	}
-	if claims.OrgID == "" || claims.UserID == "" || time.Now().UnixMilli() > claims.ExpMs {
+	if claims.OrgID == "" || claims.PageID == "" || time.Now().UnixMilli() > claims.ExpMs {
 		return ServeTokenClaims{}, false
 	}
 	return claims, true

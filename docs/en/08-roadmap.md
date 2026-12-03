@@ -10,6 +10,14 @@ No active milestone is listed. Phases 0–4 have been accepted.
 
 ## To do
 
+### Planned refactors: organization templates and serving boundaries
+
+- [x] **Item 1: Tighten `SERVE_ORIGIN/p/{id}` serving boundaries and enforce server-side watermark injection** (Shipped per ADR-10: server-side `fullpage`/`footer` watermark injection in `ServeRaw`, `frame-ancestors <APP_ORIGIN>`, removed `/serve-auth` and redirected top-level `Sec-Fetch-Dest: document` access to `/v/{id}`, 60s `PageID`/`ViewerEmail`-bound `serve-token`, `/v/` `footer` watermark, and `IncludeViewer` in `ExportPage`)
+
+- [x] **Item 2: Remove the "Raw" link from the `/v/{id}` viewer header** (Shipped per ADR-09: removed Raw link and `hideRawLink`, added in-shell fullscreen/immersive toggle, defaulted `/report` links to `/v/{id}`, and marked `rawUrl` deprecated in `api/openapi.yaml`)
+
+- [x] **Item 3: Refactor organization templates into Agent HTML style constraints** (Shipped per ADR-08: pure Markdown `promptGuidelines`, removed `{{ TITLE }}`/`{{ CONTENT }}` and `ApplyTemplateShell`, added MCP `list_templates`/`get_template`, CLI `kiosk template --raw`, on-demand `SKILL.md` instructions, and multiline console editor)
+
 - [ ] Reassess component repository splits using `git subtree split` as external collaboration grows.
 
 ## Done

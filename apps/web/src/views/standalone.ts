@@ -5,7 +5,7 @@ import { navigate } from "../router.ts";
 
 function finishPostAuthRedirect(callback: string): void {
   const target = callback && callback.startsWith("/") ? callback : "/pages";
-  if (target.startsWith("/api/") || target.startsWith("/oauth/mcp/authorize?") || target.startsWith("/serve-auth") || target.startsWith("/v/")) {
+  if (target.startsWith("/api/") || target.startsWith("/oauth/mcp/authorize?") || target.startsWith("/v/")) {
     window.location.assign(target);
     return;
   }
@@ -484,7 +484,7 @@ export async function renderInviteView(container: HTMLElement, invitationId: str
 }
 
 export function renderReportView(container: HTMLElement, query: URLSearchParams): void {
-  const defaultUrl = query.get("url") || (query.get("id") ? `/p/${query.get("id")}` : "");
+  const defaultUrl = query.get("url") || (query.get("id") ? `/v/${query.get("id")}` : "");
   const urlIn = el("input", { type: "text", value: defaultUrl, required: true });
   const catSel = selectBox(
     [
