@@ -23,7 +23,7 @@ Go SDK 和 CLI 的无请求体 GET 操作在 TLS 握手阶段遇到 EOF 或 unex
 ### 10 大 Tag 路由域
 1. `system`：`GET /healthz`
 2. `auth`：`/api/auth/{providers,sign-up,sign-in,sign-out}`、`/api/auth/oauth/{provider}/{start,callback}`、`/api/auth/oauth2/{authorize,token}`、`POST /api/cli/token`、`GET /api/v1/me`
-3. `orgs`：`/api/v1/orgs`（列表/创建/切换活跃组织/重命名/删除/所有权转让）、成员管理与 `/api/v1/invitations/{invitationId}`
+3. `orgs`：`/api/v1/orgs`（列表/创建/切换活跃组织/重命名/删除/所有权转让）、成员管理（`PATCH /api/v1/orgs/{orgId}/members/{memberId}` 支持修改 `role` 与 `disabled` 状态）与 `/api/v1/invitations/{invitationId}`
 4. `pages`：`/api/v1/pages`（`POST` 接收 `text/html` + `X-Kiosk-Title` / `X-Kiosk-Visibility`；`GET` 同时支持 CLI `cursor` 与控制台多维筛选排序）、`/api/v1/pages/{id}`、`/export`、`/view`、`/versions`
 5. `tokens`：`/api/v1/tokens`（列表、创建、吊销）
 6. `templates`：`/api/v1/templates`、`POST /api/v1/templates/import-starters`、`/api/v1/templates/{slug}` 及版本恢复（存储与返回纯 Markdown 风格规范 `promptGuidelines`）

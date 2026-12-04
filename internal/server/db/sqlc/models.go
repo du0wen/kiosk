@@ -93,6 +93,7 @@ type OrgMember struct {
 	UserID         pgtype.UUID `json:"user_id"`
 	Role           string      `json:"role"`
 	CreatedAt      time.Time   `json:"created_at"`
+	DisabledAt     *time.Time  `json:"disabled_at"`
 }
 
 type OrgSetting struct {

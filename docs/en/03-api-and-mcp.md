@@ -29,7 +29,7 @@ Quota errors return `409 Conflict` with additional `quota`, `current`, and `limi
 |---|---|
 | `system` | `GET /healthz` |
 | `auth` | `/api/auth/{providers,sign-up,sign-in,sign-out}`, `/api/auth/oauth/{provider}/{start,callback}`, `/api/auth/oauth2/{authorize,token}`, `POST /api/cli/token`, and `GET /api/v1/me` |
-| `orgs` | `/api/v1/orgs` for listing, creation, switching the active organization, renaming, deletion, and ownership transfer, plus membership management and `/api/v1/invitations/{invitationId}` |
+| `orgs` | `/api/v1/orgs` for listing, creation, switching the active organization, renaming, deletion, and ownership transfer, plus membership management (`PATCH /api/v1/orgs/{orgId}/members/{memberId}` supports `role` and `disabled`) and `/api/v1/invitations/{invitationId}` |
 | `pages` | `POST /api/v1/pages` accepts `text/html` with `X-Kiosk-Title` and `X-Kiosk-Visibility`. `GET /api/v1/pages` supports a CLI cursor and console sorting and filters. Page-specific operations use `/api/v1/pages/{id}` and its `/export`, `/view`, and `/versions` subpaths. |
 | `tokens` | `/api/v1/tokens` for listing, creating, and revoking API tokens |
 | `templates` | `/api/v1/templates`, `POST /api/v1/templates/import-starters`, and `/api/v1/templates/{slug}` with version restoration (pure Markdown style guidelines via `promptGuidelines`) |

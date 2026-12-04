@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-04
+
+### Added
+- Read-only style guide detail modal (with copyable guidelines) and version history access for ordinary organization members.
+- Organization-level member disable/re-enable (`org_members.disabled_at`, `PATCH /api/v1/orgs/{orgId}/members/{memberId}` with `disabled` flag, status badges, and confirmation modals for disabling or removing members).
+
+### Changed
+- Redesigned the Workspace Danger Zone card in `Settings -> General` with a tinted danger header and single-row right-aligned ownership transfer controls.
+
 ## [5.0.0] - 2026-12-03
 
 ### Changed

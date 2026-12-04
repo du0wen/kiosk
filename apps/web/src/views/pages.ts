@@ -365,6 +365,52 @@ export async function renderMembersView(container: HTMLElement, me: MeResponse):
   const roleLabel = (r: string) =>
     r === "owner" ? t("members.roleOwner") : r === "admin" ? t("members.roleAdmin") : t("members.roleMember");
 
+  const confirmMemberAction = (
+    title: string,
+    desc: string,
+    confirmLabel: string,
+    danger: boolean,
+    onConfirm: () => Promise<void>,
+  ) => {
+    const close = openModal(
+      title,
+      el(
+        "div",
+        { className: "form-stack" },
+        el("p", { className: "cell-muted" }, desc),
+        el(
+          "div",
+          { className: "modal-actions" },
+          el(
+            "button",
+            {
+              type: "button",
+              className: "btn",
+              onClick: () => close(),
+            },
+            t("common.cancel"),
+          ),
+          el(
+            "button",
+            {
+              type: "button",
+              className: danger ? "btn btn-danger" : "btn btn-primary",
+              onClick: async () => {
+                try {
+                  await onConfirm();
+                  close();
+                } catch (err) {
+                  toast(err instanceof Error ? err.message : t("admin.statusError"), "error");
+                }
+              },
+            },
+            confirmLabel,
+          ),
+        ),
+      ),
+    );
+  };
+
   const nodes: Node[] = [
     el(
       "div",
@@ -411,28 +457,82 @@ export async function renderMembersView(container: HTMLElement, me: MeResponse):
         el(
           "thead",
           null,
-          el("tr", null, el("th", null, t("members.colMember")), el("th", null, t("members.colRole")), el("th", null, t("members.colJoined")), el("th", null, "")),
+          el(
+            "tr",
+            null,
+            el("th", null, t("members.colMember")),
+            el("th", null, t("members.colRole")),
+            el("th", null, t("common.status")),
+            el("th", null, t("members.colJoined")),
+            el("th", null, ""),
+          ),
         ),
         el(
           "tbody",
           null,
           ...members.map((m) => {
+            const isDisabled = m.status === "disabled";
+            const memberLabel = m.name ? `${m.name} (${m.email})` : m.email;
             const actions: MenuAction[] = [];
             if (canManage && m.role !== "owner" && m.userId !== me.user?.id) {
               actions.push({
                 label: m.role === "admin" ? t("members.setMember") : t("members.setAdmin"),
                 onSelect: async () => {
-                  await api.updateMemberRole(orgId, m.id, m.role === "admin" ? "member" : "admin");
-                  await renderMembersView(container, me);
+                  try {
+                    await api.updateMember(orgId, m.id, { role: m.role === "admin" ? "member" : "admin" });
+                    toast(t("members.roleUpdatedToast"), "success");
+                    await renderMembersView(container, me);
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : t("admin.statusError"), "error");
+                  }
                 },
               });
+              if (isDisabled) {
+                actions.push({
+                  label: t("members.enable"),
+                  onSelect: async () => {
+                    try {
+                      await api.updateMember(orgId, m.id, { disabled: false });
+                      toast(t("members.enabledToast"), "success");
+                      await renderMembersView(container, me);
+                    } catch (err) {
+                      toast(err instanceof Error ? err.message : t("admin.statusError"), "error");
+                    }
+                  },
+                });
+              } else {
+                actions.push({
+                  label: t("members.disable"),
+                  danger: true,
+                  onSelect: () =>
+                    confirmMemberAction(
+                      t("members.disableConfirmTitle"),
+                      t("members.disableConfirmDesc", { member: memberLabel }),
+                      t("members.disable"),
+                      true,
+                      async () => {
+                        await api.updateMember(orgId, m.id, { disabled: true });
+                        toast(t("members.disabledToast"), "success");
+                        await renderMembersView(container, me);
+                      },
+                    ),
+                });
+              }
               actions.push({
                 label: t("members.remove"),
                 danger: true,
-                onSelect: async () => {
-                  await api.removeMember(orgId, m.id);
-                  await renderMembersView(container, me);
-                },
+                onSelect: () =>
+                  confirmMemberAction(
+                    t("members.removeConfirmTitle"),
+                    t("members.removeConfirmDesc", { member: memberLabel }),
+                    t("members.remove"),
+                    true,
+                    async () => {
+                      await api.removeMember(orgId, m.id);
+                      toast(t("members.removedToast"), "success");
+                      await renderMembersView(container, me);
+                    },
+                  ),
               });
             }
             return el(
@@ -440,6 +540,13 @@ export async function renderMembersView(container: HTMLElement, me: MeResponse):
               null,
               el("td", null, el("div", { className: "page-cell" }, el("strong", null, m.name || m.email), el("span", { className: "cell-muted" }, m.email))),
               el("td", null, el("span", { className: "badge" }, roleLabel(m.role))),
+              el(
+                "td",
+                null,
+                isDisabled
+                  ? el("span", { className: "badge badge-warn" }, t("members.statusDisabled"))
+                  : el("span", { className: "badge badge-success" }, t("members.statusActive")),
+              ),
               el("td", { className: "tabular cell-muted" }, formatDateTime(m.joinedAt)),
               el("td", null, actions.length > 0 ? el("div", { className: "cell-actions" }, actionMenu(actions)) : null),
             );
@@ -470,8 +577,12 @@ export async function renderMembersView(container: HTMLElement, me: MeResponse):
                       type: "button",
                       className: "btn btn-sm",
                       onClick: async () => {
-                        await api.cancelInvitation(orgId, inv.id);
-                        await renderMembersView(container, me);
+                        try {
+                          await api.cancelInvitation(orgId, inv.id);
+                          await renderMembersView(container, me);
+                        } catch (err) {
+                          toast(err instanceof Error ? err.message : t("admin.statusError"), "error");
+                        }
                       },
                     },
                     t("members.cancelInvite"),

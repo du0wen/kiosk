@@ -694,3 +694,226 @@ func TestEndToEndSDKAndRustCLI(t *testing.T) {
 
 	runGoCLI("logout")
 }
+
+func TestOrgMemberDisableAndStyleGuideRead(t *testing.T) {
+	dsn := os.Getenv("TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping E2E integration test")
+	}
+
+	ctx := context.Background()
+	pool, err := db.OpenPool(ctx, dsn, true)
+	if err != nil {
+		t.Fatalf("OpenPool failed: %v", err)
+	}
+	defer pool.Close()
+
+	storageDir := t.TempDir()
+	cfgPath := filepath.Join(t.TempDir(), "kiosk.config.json")
+
+	var rootHandler http.Handler
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rootHandler.ServeHTTP(w, r)
+	}))
+	defer ts.Close()
+
+	u, _ := url.Parse(ts.URL)
+	port := u.Port()
+	appOrigin := "http://127.0.0.1:" + port
+	serveOrigin := "http://localhost:" + port
+
+	rt := &config.RuntimeConfig{
+		ConfigPath:        cfgPath,
+		SetupCompleted:    true,
+		AllowPublicSignup: true,
+		AppOrigin:         appOrigin,
+		ServeOrigin:       serveOrigin,
+		DatabaseURL:       dsn,
+		StorageLocalDir:   storageDir,
+		AuthSecret:        "e2e-test-auth-secret-minimum-32-bytes",
+		StorageSecret:     "e2e-test-storage-secret-minimum-32b",
+		RateLimitSecret:   "e2e-test-ratelimit-secret-minimum-32",
+	}
+
+	rootHandler, err = server.NewHandler(server.Config{
+		Runtime: rt,
+		Pool:    pool,
+	})
+	if err != nil {
+		t.Fatalf("NewHandler failed: %v", err)
+	}
+
+	ownerClient := client.NewSessionClient(appOrigin)
+	if _, err := ownerClient.SignUpEmail(ctx, "Owner", "owner-disable-test@acme.com", "test1234"); err != nil {
+		t.Fatalf("owner SignUpEmail failed: %v", err)
+	}
+	ownerMe, err := ownerClient.Me(ctx)
+	if err != nil || ownerMe.Organization == nil {
+		t.Fatalf("owner Me failed: %v", err)
+	}
+	orgID := ownerMe.Organization.ID
+
+	// Import starter templates so there is at least one template to read
+	reqImport, _ := http.NewRequest(http.MethodPost, appOrigin+"/api/v1/templates/import-starters", nil)
+	respImport, err := ownerClient.HTTPClient.Do(reqImport)
+	if err != nil || respImport.StatusCode != http.StatusOK {
+		t.Fatalf("import-starters failed: %v %v", respImport, err)
+	}
+	respImport.Body.Close()
+
+	// Invite a regular member
+	invBody, _ := json.Marshal(map[string]any{"email": "member-disable-test@acme.com", "role": "member"})
+	respInv, err := ownerClient.HTTPClient.Post(appOrigin+"/api/v1/orgs/"+orgID+"/invitations", "application/json", bytes.NewReader(invBody))
+	if err != nil || respInv.StatusCode != http.StatusCreated {
+		t.Fatalf("create invitation failed: %v %v", respInv, err)
+	}
+	var invOut struct {
+		ID string `json:"id"`
+	}
+	_ = json.NewDecoder(respInv.Body).Decode(&invOut)
+	respInv.Body.Close()
+
+	memberClient := client.NewSessionClient(appOrigin)
+	if _, err := memberClient.SignUpEmail(ctx, "Member", "member-disable-test@acme.com", "test1234"); err != nil {
+		t.Fatalf("member SignUpEmail failed: %v", err)
+	}
+	reqAcc, _ := http.NewRequest(http.MethodPost, appOrigin+"/api/v1/invitations/"+invOut.ID+"/accept", nil)
+	respAcc, err := memberClient.HTTPClient.Do(reqAcc)
+	if err != nil || respAcc.StatusCode != http.StatusOK {
+		t.Fatalf("accept invitation failed: %v %v", respAcc, err)
+	}
+	respAcc.Body.Close()
+
+	// Switch member active org to owner's org
+	swBody, _ := json.Marshal(map[string]any{"organizationId": orgID})
+	respSw, err := memberClient.HTTPClient.Post(appOrigin+"/api/v1/orgs/active", "application/json", bytes.NewReader(swBody))
+	if err != nil || respSw.StatusCode != http.StatusOK {
+		t.Fatalf("switch active org failed: %v %v", respSw, err)
+	}
+	respSw.Body.Close()
+
+	// 1. Ordinary member can read style guide details & versions
+	respTpl, err := memberClient.HTTPClient.Get(appOrigin + "/api/v1/templates/exec-report")
+	if err != nil || respTpl.StatusCode != http.StatusOK {
+		t.Fatalf("member GET template failed: %v %v", respTpl, err)
+	}
+	respTpl.Body.Close()
+
+	respTplVer, err := memberClient.HTTPClient.Get(appOrigin + "/api/v1/templates/exec-report/versions")
+	if err != nil || respTplVer.StatusCode != http.StatusOK {
+		t.Fatalf("member GET template versions failed: %v %v", respTplVer, err)
+	}
+	respTplVer.Body.Close()
+
+	// Member publishes a page and creates an API token
+	pubResp, err := memberClient.PublishPage(ctx, "<h1>Member Page</h1>", client.PublishOptions{Title: "Member Page", Visibility: "org"})
+	if err != nil {
+		t.Fatalf("member publish failed: %v", err)
+	}
+	tokBody, _ := json.Marshal(map[string]any{"name": "member-cli", "scopes": []string{"identity:read", "pages:read"}})
+	respTok, err := memberClient.HTTPClient.Post(appOrigin+"/api/v1/tokens", "application/json", bytes.NewReader(tokBody))
+	if err != nil || respTok.StatusCode != http.StatusCreated {
+		t.Fatalf("create member token failed: %v %v", respTok, err)
+	}
+	var tokOut struct {
+		Token string `json:"token"`
+	}
+	_ = json.NewDecoder(respTok.Body).Decode(&tokOut)
+	respTok.Body.Close()
+
+	// Find memberId in owner's member list
+	respMembers, err := ownerClient.HTTPClient.Get(appOrigin + "/api/v1/orgs/" + orgID + "/members")
+	if err != nil || respMembers.StatusCode != http.StatusOK {
+		t.Fatalf("list members failed: %v %v", respMembers, err)
+	}
+	var membersOut struct {
+		Members []struct {
+			ID     string `json:"id"`
+			Email  string `json:"email"`
+			Status string `json:"status"`
+		} `json:"members"`
+	}
+	_ = json.NewDecoder(respMembers.Body).Decode(&membersOut)
+	respMembers.Body.Close()
+
+	var memberID string
+	for _, m := range membersOut.Members {
+		if m.Email == "member-disable-test@acme.com" {
+			memberID = m.ID
+			break
+		}
+	}
+	if memberID == "" {
+		t.Fatalf("member not found in list")
+	}
+
+	// 2. Owner disables member
+	disBody, _ := json.Marshal(map[string]any{"disabled": true})
+	reqDis, _ := http.NewRequest(http.MethodPatch, appOrigin+"/api/v1/orgs/"+orgID+"/members/"+memberID, bytes.NewReader(disBody))
+	reqDis.Header.Set("Content-Type", "application/json")
+	respDis, err := ownerClient.HTTPClient.Do(reqDis)
+	if err != nil || respDis.StatusCode != http.StatusOK {
+		t.Fatalf("disable member failed: %v %v", respDis, err)
+	}
+	var disOut struct {
+		Status string `json:"status"`
+	}
+	_ = json.NewDecoder(respDis.Body).Decode(&disOut)
+	respDis.Body.Close()
+	if disOut.Status != "disabled" {
+		t.Fatalf("expected status 'disabled', got %q", disOut.Status)
+	}
+
+	// Disabled member's API token is rejected
+	reqTokUse, _ := http.NewRequest(http.MethodGet, appOrigin+"/api/v1/pages", nil)
+	reqTokUse.Header.Set("Authorization", "Bearer "+tokOut.Token)
+	respTokUse, err := http.DefaultClient.Do(reqTokUse)
+	if err != nil || respTokUse.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for disabled member API token, got %v %v", respTokUse, err)
+	}
+	respTokUse.Body.Close()
+
+	// Disabled member's GET /api/v1/orgs omits the disabled org
+	respOrgs, err := memberClient.HTTPClient.Get(appOrigin + "/api/v1/orgs")
+	if err != nil || respOrgs.StatusCode != http.StatusOK {
+		t.Fatalf("member GET orgs failed: %v %v", respOrgs, err)
+	}
+	var orgsOut struct {
+		Organizations []struct {
+			ID string `json:"id"`
+		} `json:"organizations"`
+	}
+	_ = json.NewDecoder(respOrgs.Body).Decode(&orgsOut)
+	respOrgs.Body.Close()
+	for _, o := range orgsOut.Organizations {
+		if o.ID == orgID {
+			t.Fatalf("disabled org %s should not be listed in member's /api/v1/orgs", orgID)
+		}
+	}
+
+	// Published page remains intact and accessible to owner
+	respOwnerPage, err := ownerClient.HTTPClient.Get(appOrigin + "/api/v1/pages/" + pubResp.ID + "/view")
+	if err != nil || respOwnerPage.StatusCode != http.StatusOK {
+		t.Fatalf("expected owner to still access member's published page, got %v %v", respOwnerPage, err)
+	}
+	respOwnerPage.Body.Close()
+
+	// 3. Owner re-enables member
+	enBody, _ := json.Marshal(map[string]any{"disabled": false})
+	reqEn, _ := http.NewRequest(http.MethodPatch, appOrigin+"/api/v1/orgs/"+orgID+"/members/"+memberID, bytes.NewReader(enBody))
+	reqEn.Header.Set("Content-Type", "application/json")
+	respEn, err := ownerClient.HTTPClient.Do(reqEn)
+	if err != nil || respEn.StatusCode != http.StatusOK {
+		t.Fatalf("re-enable member failed: %v %v", respEn, err)
+	}
+	respEn.Body.Close()
+
+	// Re-enabled member's API token works again
+	reqTokUse2, _ := http.NewRequest(http.MethodGet, appOrigin+"/api/v1/pages", nil)
+	reqTokUse2.Header.Set("Authorization", "Bearer "+tokOut.Token)
+	respTokUse2, err := http.DefaultClient.Do(reqTokUse2)
+	if err != nil || respTokUse2.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 after re-enable, got %v %v", respTokUse2, err)
+	}
+	respTokUse2.Body.Close()
+}

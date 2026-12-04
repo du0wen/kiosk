@@ -150,6 +150,57 @@ export async function renderSettingsView(
 
   if (tab === "templates") {
     const { templates } = await api.listTemplates();
+    const openTplViewModal = async (slug: string) => {
+      const tpl = await api.getTemplate(slug);
+      const close = openModal(
+        tpl.name,
+        el(
+          "div",
+          { className: "form-stack" },
+          el(
+            "div",
+            { className: "tpl-meta-row" },
+            el("code", null, tpl.slug),
+            el("span", { className: "badge" }, templateCategoryLabel(tpl.category)),
+            el("span", { className: "tabular cell-muted" }, `v${tpl.version}`),
+          ),
+          tpl.description ? el("p", { className: "cell-muted" }, tpl.description) : null,
+          el("pre", { className: "tpl-guidelines-view" }, tpl.promptGuidelines || ""),
+          el(
+            "div",
+            { className: "modal-actions" },
+            el(
+              "button",
+              {
+                type: "button",
+                className: "btn",
+                onClick: () => {
+                  void navigator.clipboard?.writeText(tpl.promptGuidelines || "");
+                  toast(t("common.copied"), "success");
+                },
+              },
+              icon("copy"),
+              t("common.copy"),
+            ),
+            canEdit
+              ? el(
+                  "button",
+                  {
+                    type: "button",
+                    className: "btn btn-primary",
+                    onClick: () => {
+                      close();
+                      void openTplModal(tpl.slug);
+                    },
+                  },
+                  t("common.edit"),
+                )
+              : null,
+          ),
+        ),
+      );
+    };
+
     const openTplModal = async (slug?: string) => {
       const existing = slug ? await api.getTemplate(slug) : null;
       const slugIn = el("input", {
@@ -332,38 +383,50 @@ export async function renderSettingsView(
           el(
             "tbody",
             null,
-            ...templates.map((tpl) =>
-              el(
+            ...templates.map((tpl) => {
+              const tplActions: MenuAction[] = [
+                { label: t("common.view"), onSelect: () => void openTplViewModal(tpl.slug) },
+              ];
+              if (canEdit) {
+                tplActions.push({ label: t("common.edit"), onSelect: () => void openTplModal(tpl.slug) });
+              }
+              tplActions.push({ label: t("pages.history"), onSelect: () => void openTplVersionsModal(tpl.slug, tpl.version) });
+              if (canEdit) {
+                tplActions.push({
+                  label: t("common.delete"),
+                  danger: true,
+                  onSelect: async () => {
+                    await api.deleteTemplate(tpl.slug);
+                    await renderSettingsView(container, tab, me, refreshShell);
+                  },
+                });
+              }
+              return el(
                 "tr",
                 null,
                 el("td", null, el("code", null, tpl.slug)),
-                el("td", null, tpl.name),
+                el(
+                  "td",
+                  null,
+                  el(
+                    "button",
+                    {
+                      type: "button",
+                      className: "link-btn",
+                      onClick: () => void openTplViewModal(tpl.slug),
+                    },
+                    tpl.name,
+                  ),
+                ),
                 el("td", null, el("span", { className: "badge" }, templateCategoryLabel(tpl.category))),
                 el("td", { className: "tabular cell-muted" }, `v${tpl.version}`),
                 el(
                   "td",
                   null,
-                  canEdit
-                    ? el(
-                        "div",
-                        { className: "cell-actions" },
-                        actionMenu([
-                          { label: t("common.edit"), onSelect: () => void openTplModal(tpl.slug) },
-                          { label: t("pages.history"), onSelect: () => void openTplVersionsModal(tpl.slug, tpl.version) },
-                          {
-                            label: t("common.delete"),
-                            danger: true,
-                            onSelect: async () => {
-                              await api.deleteTemplate(tpl.slug);
-                              await renderSettingsView(container, tab, me, refreshShell);
-                            },
-                          },
-                        ]),
-                      )
-                    : null,
+                  el("div", { className: "cell-actions" }, actionMenu(tplActions)),
                 ),
-              ),
-            ),
+              );
+            }),
           ),
         ),
       ),
@@ -615,7 +678,7 @@ export async function renderSettingsView(
   );
 
   if (isOwner) {
-    const adminCandidates = membersRes.members.filter((m) => m.role === "admin" && m.userId !== me.user?.id);
+    const adminCandidates = membersRes.members.filter((m) => m.role === "admin" && m.status !== "disabled" && m.userId !== me.user?.id);
     const candidateSel =
       adminCandidates.length > 0
         ? selectBox(
@@ -624,7 +687,7 @@ export async function renderSettingsView(
               label: c.name ? `${c.name} (${c.email})` : c.email,
             })),
             adminCandidates[0].userId,
-            { className: "toolbar-select", ariaLabel: t("settings.transferTitle") },
+            { className: "danger-select", align: "right", ariaLabel: t("settings.transferTitle") },
           )
         : null;
 
@@ -634,7 +697,7 @@ export async function renderSettingsView(
           t("settings.transferDesc"),
           el(
             "div",
-            { className: "inline-bar" },
+            { className: "danger-transfer-controls" },
             candidateSel.root,
             el(
               "button",
@@ -697,10 +760,10 @@ export async function renderSettingsView(
       el(
         "div",
         { className: "card card-danger" },
-        el("div", { className: "card-title" }, t("settings.dangerSection")),
+        el("div", { className: "danger-card-head" }, icon("shield"), el("div", { className: "card-title" }, t("settings.dangerSection"))),
         el(
           "div",
-          null,
+          { className: "danger-card-body" },
           transferRow,
           settingRow(
             t("settings.deleteOrgTitle"),

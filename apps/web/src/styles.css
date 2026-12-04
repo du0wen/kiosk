@@ -861,10 +861,36 @@ code {
 
 .card-danger {
   border-color: #e9cbc6;
+  padding: 0;
+  gap: 0;
 }
 
 .card-danger .card-title {
   color: var(--danger);
+}
+
+.danger-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  background: #fdf7f6;
+  border-bottom: 1px solid #f0dad6;
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+  color: var(--danger);
+}
+
+.danger-card-body {
+  padding: 4px 20px;
+}
+
+.card-danger .setting-row {
+  padding: 16px 0;
+  border-top-color: #f3e4e1;
+}
+
+.card-danger .setting-row:first-of-type {
+  padding-top: 14px;
 }
 
 .setting-row {
@@ -881,9 +907,36 @@ code {
   padding-top: 2px;
 }
 
+.setting-row > .btn,
+.setting-row > a.btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .setting-copy {
   display: grid;
   gap: 3px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.danger-transfer-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.danger-transfer-controls .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.danger-select {
+  width: 220px;
+  max-width: 220px;
+  min-width: 0;
 }
 
 .setting-copy strong {
@@ -1858,6 +1911,23 @@ dialog.modal::backdrop {
     gap: 12px;
   }
 
+  .card-danger .setting-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .danger-transfer-controls {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .danger-select {
+    flex: 1 1 0;
+    width: auto;
+    max-width: none;
+  }
+
   .select-lang-md {
     width: 132px;
   }
@@ -1976,4 +2046,47 @@ dialog.modal::backdrop {
 
 @keyframes auth-spin {
   to { transform: rotate(1turn); }
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.link-btn:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.tpl-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tpl-guidelines-view {
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }

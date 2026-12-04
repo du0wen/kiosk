@@ -14,7 +14,7 @@ Primary keys use application-generated UUIDv7 values. Timestamps use `timestampt
 | `oidc_auth_codes` | PKCE authorization codes requiring `S256` |
 | `oidc_access_tokens` | Short-lived CLI exchange tokens |
 | `organizations` | Unique slug |
-| `org_members` | Unique organization and user pair with `owner`, `admin`, or `member` role |
+| `org_members` | Unique organization and user pair with `owner`, `admin`, or `member` role and optional `disabled_at` for organization-level suspension |
 | `org_invitations` | Admin and member invitations with a five-state lifecycle |
 | `api_tokens` | Unique token hash, fingerprint, scopes, and an active-token partial index |
 | `storage_profiles` | Filesystem, S3-compatible, and Vercel Blob backends with AES-GCM-encrypted credentials and one global default |

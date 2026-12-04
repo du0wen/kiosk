@@ -527,7 +527,7 @@ paths:
     patch:
       tags: [orgs]
       operationId: updateOrgMemberRole
-      summary: Update organization member role
+      summary: Update organization member role or disabled status
       security:
         - SessionCookie: []
       requestBody:
@@ -2524,7 +2524,7 @@ components:
 
     OrgMember:
       type: object
-      required: [id, userId, email, role, joinedAt]
+      required: [id, userId, email, role, status, joinedAt]
       properties:
         id:
           type: string
@@ -2540,6 +2540,13 @@ components:
           format: email
         role:
           $ref: "#/components/schemas/OrgRole"
+        status:
+          type: string
+          enum: [active, disabled]
+        disabledAt:
+          type: string
+          format: date-time
+          nullable: true
         joinedAt:
           type: string
           format: date-time
@@ -2582,11 +2589,14 @@ components:
 
     UpdateMemberRoleRequest:
       type: object
-      required: [role]
+      minProperties: 1
       properties:
         role:
           type: string
           enum: [admin, member]
+        disabled:
+          type: boolean
+          description: Disable or re-enable this member within the organization
 
     CreateInvitationRequest:
       type: object

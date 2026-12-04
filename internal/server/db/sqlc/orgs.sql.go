@@ -15,7 +15,7 @@ import (
 const addOrgMember = `-- name: AddOrgMember :one
 INSERT INTO org_members (id, organization_id, user_id, role)
 VALUES ($1, $2, $3, $4)
-RETURNING id, organization_id, user_id, role, created_at
+RETURNING id, organization_id, user_id, role, created_at, disabled_at
 `
 
 type AddOrgMemberParams struct {
@@ -39,6 +39,7 @@ func (q *Queries) AddOrgMember(ctx context.Context, arg AddOrgMemberParams) (Org
 		&i.UserID,
 		&i.Role,
 		&i.CreatedAt,
+		&i.DisabledAt,
 	)
 	return i, err
 }
@@ -63,7 +64,7 @@ func (q *Queries) CancelOrgInvitation(ctx context.Context, arg CancelOrgInvitati
 }
 
 const countUserOrganizations = `-- name: CountUserOrganizations :one
-SELECT count(*)::int FROM org_members WHERE user_id = $1
+SELECT count(*)::int FROM org_members WHERE user_id = $1 AND disabled_at IS NULL
 `
 
 func (q *Queries) CountUserOrganizations(ctx context.Context, userID pgtype.UUID) (int32, error) {
@@ -257,7 +258,7 @@ func (q *Queries) GetOrgInvitationDetail(ctx context.Context, id pgtype.UUID) (G
 }
 
 const getOrgMemberByID = `-- name: GetOrgMemberByID :one
-SELECT id, organization_id, user_id, role, created_at FROM org_members WHERE organization_id = $1 AND id = $2
+SELECT id, organization_id, user_id, role, created_at, disabled_at FROM org_members WHERE organization_id = $1 AND id = $2
 `
 
 type GetOrgMemberByIDParams struct {
@@ -274,12 +275,13 @@ func (q *Queries) GetOrgMemberByID(ctx context.Context, arg GetOrgMemberByIDPara
 		&i.UserID,
 		&i.Role,
 		&i.CreatedAt,
+		&i.DisabledAt,
 	)
 	return i, err
 }
 
 const getOrgMemberByUser = `-- name: GetOrgMemberByUser :one
-SELECT id, organization_id, user_id, role, created_at FROM org_members WHERE organization_id = $1 AND user_id = $2
+SELECT id, organization_id, user_id, role, created_at, disabled_at FROM org_members WHERE organization_id = $1 AND user_id = $2 AND disabled_at IS NULL
 `
 
 type GetOrgMemberByUserParams struct {
@@ -296,6 +298,7 @@ func (q *Queries) GetOrgMemberByUser(ctx context.Context, arg GetOrgMemberByUser
 		&i.UserID,
 		&i.Role,
 		&i.CreatedAt,
+		&i.DisabledAt,
 	)
 	return i, err
 }
@@ -453,7 +456,7 @@ func (q *Queries) ListOrgAPITokens(ctx context.Context, organizationID pgtype.UU
 }
 
 const listOrgMembers = `-- name: ListOrgMembers :many
-SELECT m.id, m.organization_id, m.user_id, m.role, m.created_at, u.name, u.email
+SELECT m.id, m.organization_id, m.user_id, m.role, m.disabled_at, m.created_at, u.name, u.email
 FROM org_members m
 JOIN users u ON u.id = m.user_id
 WHERE m.organization_id = $1
@@ -465,6 +468,7 @@ type ListOrgMembersRow struct {
 	OrganizationID pgtype.UUID `json:"organization_id"`
 	UserID         pgtype.UUID `json:"user_id"`
 	Role           string      `json:"role"`
+	DisabledAt     *time.Time  `json:"disabled_at"`
 	CreatedAt      time.Time   `json:"created_at"`
 	Name           string      `json:"name"`
 	Email          string      `json:"email"`
@@ -484,6 +488,7 @@ func (q *Queries) ListOrgMembers(ctx context.Context, organizationID pgtype.UUID
 			&i.OrganizationID,
 			&i.UserID,
 			&i.Role,
+			&i.DisabledAt,
 			&i.CreatedAt,
 			&i.Name,
 			&i.Email,
@@ -538,7 +543,7 @@ const listUserOrganizations = `-- name: ListUserOrganizations :many
 SELECT o.id, o.name, o.slug, o.logo_url, o.created_at, m.role
 FROM organizations o
 JOIN org_members m ON m.organization_id = o.id
-WHERE m.user_id = $1
+WHERE m.user_id = $1 AND m.disabled_at IS NULL
 ORDER BY o.created_at ASC
 `
 
@@ -635,11 +640,38 @@ func (q *Queries) UpdateOrgInvitationStatus(ctx context.Context, arg UpdateOrgIn
 	return i, err
 }
 
+const updateOrgMemberDisabled = `-- name: UpdateOrgMemberDisabled :one
+UPDATE org_members
+SET disabled_at = $3
+WHERE organization_id = $1 AND id = $2
+RETURNING id, organization_id, user_id, role, created_at, disabled_at
+`
+
+type UpdateOrgMemberDisabledParams struct {
+	OrganizationID pgtype.UUID `json:"organization_id"`
+	ID             pgtype.UUID `json:"id"`
+	DisabledAt     *time.Time  `json:"disabled_at"`
+}
+
+func (q *Queries) UpdateOrgMemberDisabled(ctx context.Context, arg UpdateOrgMemberDisabledParams) (OrgMember, error) {
+	row := q.db.QueryRow(ctx, updateOrgMemberDisabled, arg.OrganizationID, arg.ID, arg.DisabledAt)
+	var i OrgMember
+	err := row.Scan(
+		&i.ID,
+		&i.OrganizationID,
+		&i.UserID,
+		&i.Role,
+		&i.CreatedAt,
+		&i.DisabledAt,
+	)
+	return i, err
+}
+
 const updateOrgMemberRole = `-- name: UpdateOrgMemberRole :one
 UPDATE org_members
 SET role = $3
 WHERE organization_id = $1 AND id = $2
-RETURNING id, organization_id, user_id, role, created_at
+RETURNING id, organization_id, user_id, role, created_at, disabled_at
 `
 
 type UpdateOrgMemberRoleParams struct {
@@ -657,6 +689,7 @@ func (q *Queries) UpdateOrgMemberRole(ctx context.Context, arg UpdateOrgMemberRo
 		&i.UserID,
 		&i.Role,
 		&i.CreatedAt,
+		&i.DisabledAt,
 	)
 	return i, err
 }

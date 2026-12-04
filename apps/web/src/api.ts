@@ -92,6 +92,8 @@ export interface OrgMember {
   name: string | null;
   email: string;
   role: "owner" | "admin" | "member";
+  status?: "active" | "disabled";
+  disabledAt?: string | null;
   joinedAt: string;
 }
 
@@ -304,6 +306,8 @@ export function createApiClient(baseUrl = "", fetchImpl: typeof fetch = fetch) {
 
     listMembers: (orgId: string) =>
       req<{ members: OrgMember[]; invitations: OrgInvitation[] }>("GET", `/api/v1/orgs/${orgId}/members`),
+    updateMember: (orgId: string, memberId: string, body: { role?: string; disabled?: boolean }) =>
+      req<OrgMember>("PATCH", `/api/v1/orgs/${orgId}/members/${memberId}`, body),
     updateMemberRole: (orgId: string, memberId: string, role: string) =>
       req<OrgMember>("PATCH", `/api/v1/orgs/${orgId}/members/${memberId}`, { role }),
     removeMember: (orgId: string, memberId: string) =>

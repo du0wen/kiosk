@@ -19,11 +19,11 @@ DELETE FROM organizations WHERE id = $1;
 SELECT o.id, o.name, o.slug, o.logo_url, o.created_at, m.role
 FROM organizations o
 JOIN org_members m ON m.organization_id = o.id
-WHERE m.user_id = $1
+WHERE m.user_id = $1 AND m.disabled_at IS NULL
 ORDER BY o.created_at ASC;
 
 -- name: CountUserOrganizations :one
-SELECT count(*)::int FROM org_members WHERE user_id = $1;
+SELECT count(*)::int FROM org_members WHERE user_id = $1 AND disabled_at IS NULL;
 
 -- name: AddOrgMember :one
 INSERT INTO org_members (id, organization_id, user_id, role)
@@ -31,13 +31,13 @@ VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: GetOrgMemberByUser :one
-SELECT * FROM org_members WHERE organization_id = $1 AND user_id = $2;
+SELECT * FROM org_members WHERE organization_id = $1 AND user_id = $2 AND disabled_at IS NULL;
 
 -- name: GetOrgMemberByID :one
 SELECT * FROM org_members WHERE organization_id = $1 AND id = $2;
 
 -- name: ListOrgMembers :many
-SELECT m.id, m.organization_id, m.user_id, m.role, m.created_at, u.name, u.email
+SELECT m.id, m.organization_id, m.user_id, m.role, m.disabled_at, m.created_at, u.name, u.email
 FROM org_members m
 JOIN users u ON u.id = m.user_id
 WHERE m.organization_id = $1
@@ -46,6 +46,12 @@ ORDER BY m.created_at ASC;
 -- name: UpdateOrgMemberRole :one
 UPDATE org_members
 SET role = $3
+WHERE organization_id = $1 AND id = $2
+RETURNING *;
+
+-- name: UpdateOrgMemberDisabled :one
+UPDATE org_members
+SET disabled_at = $3
 WHERE organization_id = $1 AND id = $2
 RETURNING *;
 

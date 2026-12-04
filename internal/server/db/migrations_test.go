@@ -67,8 +67,20 @@ func TestEmbeddedMigrationsParse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("goose.CollectMigrations failed: %v", err)
 	}
-	if len(sources) == 0 {
-		t.Fatal("expected at least 1 goose migration")
+	if len(sources) < 3 {
+		t.Fatalf("expected at least 3 goose migrations, got %d", len(sources))
+	}
+
+	raw003, err := fs.ReadFile(sub, "00003_org_member_disabled.sql")
+	if err != nil {
+		t.Fatalf("read 00003_org_member_disabled.sql failed: %v", err)
+	}
+	sql003 := string(raw003)
+	if !strings.Contains(sql003, "-- +goose Up") || !strings.Contains(sql003, "-- +goose Down") {
+		t.Fatal("00003_org_member_disabled.sql must contain both -- +goose Up and -- +goose Down")
+	}
+	if !strings.Contains(sql003, "org_members") || !strings.Contains(sql003, "disabled_at") {
+		t.Fatal("00003_org_member_disabled.sql must alter org_members with disabled_at")
 	}
 }
 

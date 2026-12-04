@@ -596,13 +596,17 @@ func (h *Handler) handleUpdateMemberRole(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var body struct {
-		Role string `json:"role"`
+		Role     *string `json:"role"`
+		Disabled *bool   `json:"disabled"`
 	}
 	if err := decodeJSON(r, &body); err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	res, err := h.svc.UpdateMemberRole(r.Context(), caller, r.PathValue("orgId"), r.PathValue("memberId"), body.Role)
+	res, err := h.svc.UpdateMember(r.Context(), caller, r.PathValue("orgId"), r.PathValue("memberId"), service.MemberUpdateInput{
+		Role:     body.Role,
+		Disabled: body.Disabled,
+	})
 	if err != nil {
 		writeServiceError(w, err)
 		return

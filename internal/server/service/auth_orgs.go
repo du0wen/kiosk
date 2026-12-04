@@ -732,13 +732,19 @@ func (s *Service) ListMembersAndInvites(ctx context.Context, caller *auth.Caller
 	invites, _ := q.ListPendingOrgInvitations(ctx, oid)
 	mOut := make([]map[string]any, 0, len(members))
 	for _, m := range members {
+		status := "active"
+		if m.DisabledAt != nil {
+			status = "disabled"
+		}
 		mOut = append(mOut, map[string]any{
-			"id":       db.UUIDString(m.ID),
-			"userId":   db.UUIDString(m.UserID),
-			"name":     m.Name,
-			"email":    m.Email,
-			"role":     m.Role,
-			"joinedAt": m.CreatedAt,
+			"id":         db.UUIDString(m.ID),
+			"userId":     db.UUIDString(m.UserID),
+			"name":       m.Name,
+			"email":      m.Email,
+			"role":       m.Role,
+			"status":     status,
+			"disabledAt": m.DisabledAt,
+			"joinedAt":   m.CreatedAt,
 		})
 	}
 	iOut := make([]map[string]any, 0, len(invites))
@@ -755,13 +761,35 @@ func (s *Service) ListMembersAndInvites(ctx context.Context, caller *auth.Caller
 	return map[string]any{"members": mOut, "invitations": iOut}, nil
 }
 
+type MemberUpdateInput struct {
+	Role     *string
+	Disabled *bool
+}
+
+func ValidateMemberUpdate(callerUserID, targetUserID, targetRole string, in MemberUpdateInput) *Error {
+	if in.Role == nil && in.Disabled == nil {
+		return BadRequest("At least one of role or disabled is required")
+	}
+	if in.Role != nil && *in.Role != "admin" && *in.Role != "member" {
+		return BadRequest("role must be 'admin' or 'member'")
+	}
+	if targetRole == string(auth.RoleOwner) {
+		return Forbidden("Cannot modify organization owner")
+	}
+	if targetUserID == callerUserID {
+		return BadRequest("Cannot modify your own role or disable yourself")
+	}
+	return nil
+}
+
 func (s *Service) UpdateMemberRole(ctx context.Context, caller *auth.Caller, orgID, memberID, nextRole string) (map[string]any, *Error) {
+	return s.UpdateMember(ctx, caller, orgID, memberID, MemberUpdateInput{Role: &nextRole})
+}
+
+func (s *Service) UpdateMember(ctx context.Context, caller *auth.Caller, orgID, memberID string, in MemberUpdateInput) (map[string]any, *Error) {
 	_, q, _, errDB := s.dbState()
 	if errDB != nil {
 		return nil, errDB
-	}
-	if nextRole != "admin" && nextRole != "member" {
-		return nil, BadRequest("role must be 'admin' or 'member'")
 	}
 	oid, role, rErr := s.requireOrgRole(ctx, caller, orgID)
 	if rErr != nil {
@@ -778,25 +806,52 @@ func (s *Service) UpdateMemberRole(ctx context.Context, caller *auth.Caller, org
 	if err != nil {
 		return nil, NotFound("Member not found")
 	}
-	if target.Role == string(auth.RoleOwner) {
-		return nil, Forbidden("Cannot change owner role directly")
+	if vErr := ValidateMemberUpdate(caller.UserID, db.UUIDString(target.UserID), target.Role, in); vErr != nil {
+		return nil, vErr
 	}
-	updated, err := q.UpdateOrgMemberRole(ctx, sqlc.UpdateOrgMemberRoleParams{
-		OrganizationID: oid, ID: mid, Role: nextRole,
-	})
-	if err != nil {
-		return nil, Internal("failed to update member role")
-	}
-	u, _ := q.GetUserByID(ctx, updated.UserID)
+
+	updated := target
 	actorUID, _ := db.ParseUUID(caller.UserID)
-	s.RecordAudit(ctx, oid, actorUID, caller.UserEmail, "member.role", "member", memberID, "role="+nextRole)
+	if in.Role != nil {
+		updated, err = q.UpdateOrgMemberRole(ctx, sqlc.UpdateOrgMemberRoleParams{
+			OrganizationID: oid, ID: mid, Role: *in.Role,
+		})
+		if err != nil {
+			return nil, Internal("failed to update member role")
+		}
+		s.RecordAudit(ctx, oid, actorUID, caller.UserEmail, "member.role", "member", memberID, "role="+*in.Role)
+	}
+	if in.Disabled != nil {
+		var disabledAt *time.Time
+		action := "member.enable"
+		if *in.Disabled {
+			now := time.Now()
+			disabledAt = &now
+			action = "member.disable"
+		}
+		updated, err = q.UpdateOrgMemberDisabled(ctx, sqlc.UpdateOrgMemberDisabledParams{
+			OrganizationID: oid, ID: mid, DisabledAt: disabledAt,
+		})
+		if err != nil {
+			return nil, Internal("failed to update member status")
+		}
+		s.RecordAudit(ctx, oid, actorUID, caller.UserEmail, action, "member", memberID, "")
+	}
+
+	u, _ := q.GetUserByID(ctx, updated.UserID)
+	status := "active"
+	if updated.DisabledAt != nil {
+		status = "disabled"
+	}
 	return map[string]any{
-		"id":       db.UUIDString(updated.ID),
-		"userId":   db.UUIDString(updated.UserID),
-		"name":     u.Name,
-		"email":    u.Email,
-		"role":     updated.Role,
-		"joinedAt": updated.CreatedAt,
+		"id":         db.UUIDString(updated.ID),
+		"userId":     db.UUIDString(updated.UserID),
+		"name":       u.Name,
+		"email":      u.Email,
+		"role":       updated.Role,
+		"status":     status,
+		"disabledAt": updated.DisabledAt,
+		"joinedAt":   updated.CreatedAt,
 	}, nil
 }
 
@@ -822,6 +877,9 @@ func (s *Service) RemoveMember(ctx context.Context, caller *auth.Caller, orgID, 
 	}
 	if target.Role == string(auth.RoleOwner) {
 		return Forbidden("Cannot remove organization owner")
+	}
+	if db.UUIDString(target.UserID) == caller.UserID {
+		return BadRequest("Cannot remove yourself")
 	}
 	if _, err := q.DeleteOrgMember(ctx, sqlc.DeleteOrgMemberParams{OrganizationID: oid, ID: mid}); err != nil {
 		return Internal("failed to remove member")
@@ -941,12 +999,14 @@ func (s *Service) AcceptInvitation(ctx context.Context, caller *auth.Caller, inv
 		return nil, Forbidden("Invitation email does not match signed-in account")
 	}
 	uid, _ := db.ParseUUID(caller.UserID)
-	_, _ = q.AddOrgMember(ctx, sqlc.AddOrgMemberParams{
+	if _, err := q.AddOrgMember(ctx, sqlc.AddOrgMemberParams{
 		ID:             db.NewPGUUIDv7(),
 		OrganizationID: inv.OrganizationID,
 		UserID:         uid,
 		Role:           inv.Role,
-	})
+	}); err != nil {
+		return nil, Forbidden("Already a member or disabled in this organization")
+	}
 	_, _ = q.UpdateOrgInvitationStatus(ctx, sqlc.UpdateOrgInvitationStatusParams{ID: iid, Status: "accepted"})
 	return s.SetActiveOrg(ctx, caller, db.UUIDString(inv.OrganizationID))
 }

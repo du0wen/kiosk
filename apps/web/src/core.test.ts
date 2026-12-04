@@ -229,4 +229,76 @@ describe("OpenAPI fetch client", () => {
     assert.equal(calls[6].method, "POST");
     assert.equal(calls[6].url, "/api/v1/templates/exec-report/versions/1/restore");
   });
+
+  it("supports updating member role and disabled status via updateMember", async () => {
+    const calls: Array<{ method: string; url: string; body: string }> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
+      calls.push({
+        method: init?.method || "GET",
+        url: String(input),
+        body: typeof init?.body === "string" ? init.body : "",
+      });
+      return new Response(
+        JSON.stringify({ id: "m-1", userId: "u-1", name: "Alice", email: "alice@acme.com", role: "member", status: "disabled", joinedAt: "2026-01-01T00:00:00Z" }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+    const api = createApiClient("", mockFetch);
+    await api.updateMember("org-1", "m-1", { disabled: true });
+    await api.updateMember("org-1", "m-1", { role: "admin" });
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].method, "PATCH");
+    assert.equal(calls[0].url, "/api/v1/orgs/org-1/members/m-1");
+    assert.equal(calls[0].body, JSON.stringify({ disabled: true }));
+    assert.equal(calls[1].body, JSON.stringify({ role: "admin" }));
+  });
+});
+
+describe("style guide read-only view and member disable UI", () => {
+  it("provides read-only style guide viewing for all members and member disable/confirm modals", () => {
+    const settingsSrc = fs.readFileSync(path.join(import.meta.dirname, "views", "settings_admin.ts"), "utf8");
+    const pagesSrc = fs.readFileSync(path.join(import.meta.dirname, "views", "pages.ts"), "utf8");
+
+    assert.ok(settingsSrc.includes('t("common.view")'), "settings_admin.ts must expose common.view action for style guides");
+    assert.ok(settingsSrc.includes("openTplViewModal"), "settings_admin.ts must define openTplViewModal");
+    assert.ok(pagesSrc.includes('t("members.disable")'), "pages.ts must include members.disable action");
+    assert.ok(pagesSrc.includes('t("members.enable")'), "pages.ts must include members.enable action");
+    assert.ok(pagesSrc.includes('t("members.disableConfirmTitle")'), "pages.ts must confirm before disabling a member");
+    assert.ok(pagesSrc.includes('t("members.removeConfirmTitle")'), "pages.ts must confirm before removing a member");
+
+    for (const key of [
+      "common.view",
+      "members.statusActive",
+      "members.statusDisabled",
+      "members.disable",
+      "members.enable",
+      "members.disableConfirmTitle",
+      "members.disableConfirmDesc",
+      "members.removeConfirmTitle",
+      "members.removeConfirmDesc",
+      "members.roleUpdatedToast",
+      "members.disabledToast",
+      "members.enabledToast",
+      "members.removedToast",
+    ]) {
+      assert.ok(translate("zh", key).length > 0, `missing zh translation for ${key}`);
+      assert.ok(translate("en", key).length > 0, `missing en translation for ${key}`);
+    }
+  });
+
+  it("lays out workspace danger zone transfer controls cleanly without wrapping (09-UI与样式规范)", () => {
+    const settingsSrc = fs.readFileSync(path.join(import.meta.dirname, "views", "settings_admin.ts"), "utf8");
+    const css = fs.readFileSync(path.join(import.meta.dirname, "styles.css"), "utf8");
+
+    assert.ok(settingsSrc.includes("danger-card-head"), "settings_admin.ts must use danger-card-head");
+    assert.ok(settingsSrc.includes("danger-card-body"), "settings_admin.ts must use danger-card-body");
+    assert.ok(settingsSrc.includes("danger-transfer-controls"), "settings_admin.ts must use danger-transfer-controls");
+    assert.ok(settingsSrc.includes("danger-select"), "settings_admin.ts must use danger-select");
+    assert.match(settingsSrc, /danger-select[^}]*align:\s*"right"/s, "transfer candidate selectBox must align right");
+
+    assert.match(css, /\.danger-card-head\s*\{/, "styles.css must define .danger-card-head");
+    assert.match(css, /\.danger-transfer-controls\s*\{/, "styles.css must define .danger-transfer-controls");
+    assert.match(css, /\.danger-select\s*\{[^}]*min-width:\s*0/s, ".danger-select must set min-width: 0");
+  });
 });
