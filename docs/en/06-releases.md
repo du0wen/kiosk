@@ -4,6 +4,12 @@
 
 Use semantic version tags (`vMAJOR.MINOR.PATCH`). Record user-facing and operational changes under **Unreleased** in the [changelog](../../CHANGELOG.md), then archive those entries under the new version when tagging a release. Track milestones in the [roadmap](08-roadmap.md). The Next.js and Rust v1 stack remains on `legacy/v0.1`. The Go stack is maintained on `main`.
 
+## Versioning policy
+
+- **`MAJOR`**: Bump only for architectural or core protocol incompatibilities (such as breaking OpenAPI changes, irreversible database migrations, breaking auth/config file formats, or changes requiring manual user migration); batch related breaking changes together rather than burning a major bump per small CLI tweak.
+- **`MINOR`**: Backward-compatible new features, console UI redesigns, and CLI UX improvements that preserve compatibility flags or fallbacks.
+- **`PATCH`**: Bug fixes, security patches, documentation updates, and minor styling adjustments.
+
 ## Release artifacts
 
 - [GoReleaser](../../.goreleaser.yaml) and the [release workflow](../../.github/workflows/release.yml) build static `kioskd` and `kiosk` binaries for Linux, macOS, and Windows on amd64 and arm64. The release includes SHA-256 checksums and shell and PowerShell installers. Use `kioskd -version` and `kiosk version` to see the injected version.

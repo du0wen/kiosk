@@ -23,6 +23,8 @@ Read [docs/README.md](docs/README.md) and its numbered living documents before d
 - **Two origins & optional `apps/render/`**:
   - `APP_ORIGIN` (console + API + `/v/<id>` + `/mcp`) and `SERVE_ORIGIN` (raw `/p/<id>` serving, strict CSP, 0 cookies) are separate origins; session cookies use `__Host-` bound to `APP_ORIGIN` only.
   - Core publishing, serving, MD/HTML export, and MCP must work without `RENDER_SERVICE_URL`.
+- **Versioning** ([docs/zh-CN/06-发布与版本维护.md](docs/zh-CN/06-发布与版本维护.md) / [docs/en/06-releases.md](docs/en/06-releases.md)):
+  - Reserve `MAJOR` bumps for architectural or core protocol incompatibilities (breaking OpenAPI changes, irreversible DB migrations, breaking auth/config formats, or manual migration steps), batching related breaking changes together; use `MINOR` for backward-compatible features, UI redesigns, and CLI UX improvements with compatibility flags; use `PATCH` for bug fixes, security patches, and minor style/doc tweaks.
 
 ## Commands
 
